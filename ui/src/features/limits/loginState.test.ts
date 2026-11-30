@@ -7,12 +7,12 @@ import { cardActionPlan } from "./cardActionPlan";
 import { cardTags } from "./cardTags";
 import { limitCards } from "./limitCards";
 import { signInPresentation } from "./loginState";
-import { NOW, lastObserved, okClaude, okCodex, okMuse } from "./readingFixtures";
+import { NOW, lastObserved, okAntigravity, okClaude, okCodex, okMuse } from "./readingFixtures";
 
 const AT_NOW = Date.parse(NOW);
 const DAY = 86_400_000;
 const at = (days: number) => new Date(AT_NOW + days * DAY).toISOString();
-const READING: Record<LimitsProvider, (overrides?: Partial<LimitsColumnEntry>) => LimitsColumnEntry> = { claude: okClaude, codex: okCodex, muse: okMuse };
+const READING: Record<LimitsProvider, (overrides?: Partial<LimitsColumnEntry>) => LimitsColumnEntry> = { claude: okClaude, codex: okCodex, antigravity: okAntigravity, muse: okMuse };
 
 type Shown = {
   main: string | null;

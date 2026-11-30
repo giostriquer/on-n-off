@@ -147,8 +147,9 @@ describe("Limits", () => {
     await waitFor(() => expect(within(card("Codex limits · work@codex.example")).getByText("Pro ×20")).toBeTruthy());
     expect(readLimits).toHaveBeenCalledWith("claude", false);
     expect(readLimits).toHaveBeenCalledWith("codex", false);
+    expect(readLimits).toHaveBeenCalledWith("antigravity", false);
     expect(readLimits).toHaveBeenCalledWith("muse", false);
-    expect(readLimits).toHaveBeenCalledTimes(3);
+    expect(readLimits).toHaveBeenCalledTimes(4);
 
     const claude = card("Claude limits · me@claude.example");
     expect(claude.getAttribute("data-status")).toBe("ok");
@@ -268,23 +269,24 @@ describe("Limits", () => {
   it("re-reads every provider on focus only after the configured interval", async () => {
     answer([statusOnly("claude", "unauthenticated", "Access token expired", "muted")], [okCodex()]);
     renderLimits();
-    await waitFor(() => expect(readLimits).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(readLimits).toHaveBeenCalledTimes(4));
 
     await act(async () => {
       window.dispatchEvent(new Event("visibilitychange"));
       document.dispatchEvent(new Event("visibilitychange"));
     });
-    expect(readLimits).toHaveBeenCalledTimes(3);
+    expect(readLimits).toHaveBeenCalledTimes(4);
 
     vi.setSystemTime(new Date("2026-08-17T20:05:01Z"));
     await act(async () => {
       window.dispatchEvent(new Event("visibilitychange"));
       document.dispatchEvent(new Event("visibilitychange"));
     });
-    await waitFor(() => expect(readLimits).toHaveBeenCalledTimes(6));
-    expect(readLimits.mock.calls.slice(3)).toEqual([
+    await waitFor(() => expect(readLimits).toHaveBeenCalledTimes(8));
+    expect(readLimits.mock.calls.slice(4)).toEqual([
       ["claude", false],
       ["codex", false],
+      ["antigravity", false],
       ["muse", false],
     ]);
   });
@@ -292,16 +294,16 @@ describe("Limits", () => {
   it("checks the shared cache on focus after five minutes with a longer configured interval", async () => {
     answer([okClaude()], [okCodex()]);
     renderLimits(10);
-    await waitFor(() => expect(readLimits).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(readLimits).toHaveBeenCalledTimes(4));
 
     vi.setSystemTime(new Date("2026-08-17T20:05:01Z"));
     await act(async () => window.dispatchEvent(new Event("visibilitychange")));
-    await waitFor(() => expect(readLimits).toHaveBeenCalledTimes(6));
-    expect(readLimits.mock.calls.slice(3)).toEqual([["claude", false], ["codex", false], ["muse", false]]);
+    await waitFor(() => expect(readLimits).toHaveBeenCalledTimes(8));
+    expect(readLimits.mock.calls.slice(4)).toEqual([["claude", false], ["codex", false], ["antigravity", false], ["muse", false]]);
 
     vi.setSystemTime(new Date("2026-08-17T20:10:02Z"));
     await act(async () => window.dispatchEvent(new Event("visibilitychange")));
-    await waitFor(() => expect(readLimits).toHaveBeenCalledTimes(9));
+    await waitFor(() => expect(readLimits).toHaveBeenCalledTimes(12));
   });
 
   it("keeps remembered accounts visible when the current login is signed out", async () => {
@@ -383,7 +385,7 @@ describe("Limits", () => {
   it("refreshes every provider with force and keeps the last good numbers when a refresh fails", async () => {
     let claudeCalls = 0;
     readLimits.mockImplementation((agentId: AgentId) => {
-      if (agentId === "muse") return Promise.resolve([]);
+      if (agentId === "muse" || agentId === "antigravity") return Promise.resolve([]);
       if (agentId === "codex") return Promise.resolve([okCodex()]);
       claudeCalls += 1;
       return claudeCalls === 1 ? Promise.resolve([okClaude()]) : Promise.reject(new Error("worker failed"));
@@ -393,9 +395,9 @@ describe("Limits", () => {
     await waitFor(() => expect(within(card("Codex limits · work@codex.example")).getByText("Pro ×20")).toBeTruthy());
 
     await act(async () => { await refreshLimits(view.client); });
-    await waitFor(() => expect(readLimits).toHaveBeenCalledTimes(6));
+    await waitFor(() => expect(readLimits).toHaveBeenCalledTimes(8));
     expect(readLimits).toHaveBeenLastCalledWith(expect.any(String), true);
-    expect(readLimits.mock.calls.slice(3).every((call) => call[1] === true)).toBe(true);
+    expect(readLimits.mock.calls.slice(4).every((call) => call[1] === true)).toBe(true);
     await waitFor(() => expect(screen.getByText(/worker failed/)).toBeTruthy());
     const claude = card("Claude limits · me@claude.example");
     expect(claude.getAttribute("data-status")).toBe("ok");
@@ -404,8 +406,8 @@ describe("Limits", () => {
     await act(async () => {
       await view.client.invalidateQueries({ queryKey: ["limits"] });
     });
-    await waitFor(() => expect(readLimits).toHaveBeenCalledTimes(9));
-    expect(readLimits.mock.calls.slice(6).every((call) => call[1] === false)).toBe(true);
+    await waitFor(() => expect(readLimits).toHaveBeenCalledTimes(12));
+    expect(readLimits.mock.calls.slice(8).every((call) => call[1] === false)).toBe(true);
   });
 });
 
@@ -526,7 +528,7 @@ it("lays out one column per provider with limits, in tab order, and offers to ad
   renderLimits();
   await screen.findByRole("region", { name: /^Codex limits/ });
   const columns = screen.getByTestId("limits-screen").querySelector(".grid")!.children;
-  expect([...columns].map((column) => within(column as HTMLElement).getAllByRole("region")[0]?.getAttribute("aria-label")?.split(" ")[0])).toEqual(["Claude", "Codex", "Muse"]);
+  expect([...columns].map((column) => within(column as HTMLElement).getAllByRole("region")[0]?.getAttribute("aria-label")?.split(" ")[0])).toEqual(["Claude", "Codex", "Antigravity", "Muse"]);
 
   fireEvent.click(screen.getByRole("button", {name: "Add account"}));
   const picker = screen.getByRole("group", {name: "Add account"});

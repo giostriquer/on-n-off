@@ -39,12 +39,12 @@ describe("limits refresh policy", () => {
     const hook = renderHook(() => useEveryProvider(30), { wrapper: windowWith(client) });
     try {
       await act(() => vi.advanceTimersByTimeAsync(1));
-      expect(calls.readLimits.mock.calls).toEqual([["claude", false], ["codex", false], ["muse", false]]);
+      expect(calls.readLimits.mock.calls).toEqual([["claude", false], ["codex", false], ["antigravity", false], ["muse", false]]);
       calls.readLimits.mockClear();
       await act(() => vi.advanceTimersByTimeAsync(299_000));
       expect(calls.readLimits).not.toHaveBeenCalled();
       await act(() => vi.advanceTimersByTimeAsync(1_000));
-      expect(calls.readLimits.mock.calls).toEqual([["claude", false], ["codex", false], ["muse", false]]);
+      expect(calls.readLimits.mock.calls).toEqual([["claude", false], ["codex", false], ["antigravity", false], ["muse", false]]);
     } finally {
       hook.unmount();
       client.clear();
@@ -69,10 +69,10 @@ describe("refreshLimits", () => {
     calls.readLimits.mockReset().mockImplementation((provider: AgentId) => Promise.resolve(reading(provider)));
     const client = new QueryClient({defaultOptions: {queries: {retry: false}}});
     await refreshLimits(client);
-    expect(calls.readLimits.mock.calls.map(call => call[1])).toEqual([true, true, true]);
+    expect(calls.readLimits.mock.calls.map(call => call[1])).toEqual([true, true, true, true]);
     calls.readLimits.mockClear();
     await client.refetchQueries({queryKey: ["limits"], type: "all"});
-    expect(calls.readLimits.mock.calls.map(call => call[1])).toEqual([false, false, false]);
+    expect(calls.readLimits.mock.calls.map(call => call[1])).toEqual([false, false, false, false]);
     client.clear();
   });
 

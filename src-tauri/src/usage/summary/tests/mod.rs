@@ -471,6 +471,63 @@ fn muse_sessions_feed_the_summary() {
 }
 
 #[test]
+fn antigravity_sessions_feed_the_summary_and_skip_full_copy() {
+    let _serial = pricing::lock_rates_state();
+    let home = scratch_dir("usage-antigravity");
+    let logs = crate::paths::antigravity_cli_root_for(&home)
+        .join("brain")
+        .join("acme-conv-1")
+        .join(".system_generated")
+        .join("logs");
+    std::fs::create_dir_all(&logs).unwrap();
+    let lines = [
+        serde_json::json!({
+            "step_index": 0,
+            "type": "USER_INPUT",
+            "created_at": "2026-08-07T04:05:10Z",
+            "content": "<USER_SETTINGS_CHANGE>\nThe user changed setting `Model Selection` from None to Gemini 2.5 Pro (High).\n</USER_SETTINGS_CHANGE>\nhello"
+        }),
+        serde_json::json!({
+            "step_index": 1,
+            "type": "PLANNER_RESPONSE",
+            "created_at": "2026-08-07T04:05:13Z",
+            "input_tokens": 300,
+            "cache_read_tokens": 1000,
+            "output_tokens": 120,
+            "thinking_tokens": 40
+        }),
+    ];
+    let body: String = lines.iter().map(|line| format!("{line}\n")).collect();
+    let transcript = logs.join("transcript.jsonl");
+    let full = logs.join("transcript_full.jsonl");
+    std::fs::write(&transcript, &body).unwrap();
+    std::fs::write(&full, &body).unwrap();
+    set_mtime(&transcript, "2026-08-07T05:00:00Z");
+    set_mtime(&full, "2026-08-07T05:00:00Z");
+
+    let summary = read_offline(&home, august_input(false));
+    let bucket = summary
+        .buckets
+        .iter()
+        .find(|bucket| bucket.provider == AgentId::Antigravity)
+        .expect("an antigravity bucket");
+    assert_eq!(bucket.model, "gemini-2.5-pro");
+    assert_eq!(bucket.totals.uncached_input_tokens, 300);
+    assert_eq!(bucket.totals.cached_input_tokens, 1000);
+    assert_eq!(bucket.totals.output_tokens, 120);
+    assert_eq!(bucket.totals.reasoning_tokens, 40);
+    assert_eq!(bucket.sessions, 1);
+    let source = summary
+        .sources
+        .iter()
+        .find(|source| source.provider == AgentId::Antigravity)
+        .expect("an antigravity source");
+    assert_eq!(source.status, UsageSourceStatus::Ok);
+    assert_eq!(source.scanned_files, 1);
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+#[test]
 fn missing_dirs_report_missing_sources() {
     let _serial = pricing::lock_rates_state();
     let home = scratch_dir("usage-missing");
@@ -481,7 +538,12 @@ fn missing_dirs_report_missing_sources() {
             .iter()
             .map(|source| source.provider)
             .collect::<Vec<_>>(),
-        [AgentId::Claude, AgentId::Codex, AgentId::Muse]
+        [
+            AgentId::Claude,
+            AgentId::Codex,
+            AgentId::Antigravity,
+            AgentId::Muse
+        ]
     );
     assert!(summary
         .sources

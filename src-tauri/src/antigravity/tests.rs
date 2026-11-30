@@ -63,7 +63,7 @@ fn lists_cli_and_config_plugins_with_skills_and_mcp() {
 }
 
 #[test]
-fn enable_uses_agy_for_cli_plugins_and_blocks_config() {
+fn enable_uses_agy_for_cli_and_config_plugins() {
     let gemini = crate::paths::scratch_dir("on-n-off-agy-toggle");
     write_plugin(
         &gemini.join("antigravity-cli").join("plugins"),
@@ -72,22 +72,21 @@ fn enable_uses_agy_for_cli_plugins_and_blocks_config() {
     );
     write_plugin(&gemini.join("config").join("plugins"), "beta", None);
     let argv = gemini.join("argv.txt");
-    let cli = CliStub::new("agy").log_args("argv.txt", false).cli(&gemini);
+    let cli = CliStub::new("agy").log_args("argv.txt", true).cli(&gemini);
 
     let adapter = AntigravityAdapter::at_with_cli(gemini.clone(), cli);
     let changes = Changes::beside(&gemini);
     changes
         .global(&adapter, Request::plugin("alpha@cli", false))
-        .expect("toggle");
-    let logged = fs::read_to_string(&argv).unwrap();
-    assert!(logged.contains("plugin"), "{logged}");
-    assert!(logged.contains("disable"), "{logged}");
-    assert!(logged.contains("alpha"), "{logged}");
-
-    let err = changes
+        .expect("toggle cli");
+    changes
         .global(&adapter, Request::plugin("beta@config", false))
-        .expect_err("config not togglable");
-    assert!(err.message.contains("not togglable"));
+        .expect("toggle config");
+    let logged = fs::read_to_string(&argv).unwrap();
+    assert_eq!(
+        logged.lines().map(str::trim_end).collect::<Vec<_>>(),
+        ["plugin disable alpha", "plugin disable beta"]
+    );
     let _ = fs::remove_dir_all(gemini);
 }
 
@@ -165,17 +164,20 @@ fn mcp_toggle_patches_disabled() {
 }
 
 #[test]
-fn uninstall_refuses_config_plugins() {
+fn uninstall_uses_agy_for_config_plugins() {
     let gemini = crate::paths::scratch_dir("on-n-off-agy-uninstall");
     write_plugin(&gemini.join("config").join("plugins"), "beta", None);
+    let argv = gemini.join("argv.txt");
+    let cli = CliStub::new("agy").log_args("argv.txt", true).cli(&gemini);
     let changes = Changes::beside(&gemini);
-    let err = changes
+    changes
         .global(
-            &AntigravityAdapter::at(gemini.clone()),
+            &AntigravityAdapter::at_with_cli(gemini.clone(), cli),
             Request::uninstall("beta@config"),
         )
-        .expect_err("config");
-    assert!(err.message.contains("cannot be uninstalled"));
+        .expect("uninstall config");
+    let logged = fs::read_to_string(&argv).unwrap();
+    assert_eq!(logged.trim(), "plugin uninstall beta");
     let _ = fs::remove_dir_all(gemini);
 }
 
@@ -290,6 +292,9 @@ fn a_cli_change_backs_up_every_file_the_enablement_is_read_from() {
     }
 
     for file in &files {
+        if let Some(parent) = file.parent() {
+            fs::create_dir_all(parent).unwrap();
+        }
         fs::write(file, r#"{"plugins":{"alpha":{"enabled":false}}}"#).unwrap();
         let tab = adapter.list_tab().unwrap();
         assert!(
@@ -300,4 +305,59 @@ fn a_cli_change_backs_up_every_file_the_enablement_is_read_from() {
         fs::remove_file(file).unwrap();
     }
     let _ = fs::remove_dir_all(gemini);
+}
+
+#[test]
+fn reads_manifest_version_disabled_default_and_global_skill_dirs() {
+    let root = crate::paths::scratch_dir("on-n-off-agy-manifest-skills");
+    let gemini = root.join(".gemini");
+    let shared_skills = root.join(".agents").join("skills");
+    let plugin_dir = gemini.join("config").join("plugins").join("acme-pack");
+    fs::create_dir_all(&plugin_dir).unwrap();
+    fs::write(
+        plugin_dir.join("plugin.json"),
+        r#"{"name":"acme","version":"1.2.3","disabled":true}"#,
+    )
+    .unwrap();
+    fs::create_dir_all(gemini.join("config").join("skills").join("cfg-skill")).unwrap();
+    fs::write(
+        gemini
+            .join("config")
+            .join("skills")
+            .join("cfg-skill")
+            .join("SKILL.md"),
+        "---\nname: cfg-skill\ndescription: Config skill\n---\n",
+    )
+    .unwrap();
+    fs::create_dir_all(shared_skills.join("shared-skill")).unwrap();
+    fs::write(
+        shared_skills.join("shared-skill").join("SKILL.md"),
+        "---\nname: shared-skill\ndescription: Shared skill\n---\n",
+    )
+    .unwrap();
+
+    let adapter = AntigravityAdapter::at(gemini.clone()).with_agents_skills(shared_skills);
+    let tab = adapter.list_tab().unwrap();
+    let plugin = tab.plugins.iter().find(|p| p.id == "acme@config").unwrap();
+    assert_eq!(plugin.version, "1.2.3");
+    assert!(!plugin.enabled);
+    assert!(plugin.togglable);
+    let skill_names: Vec<&str> = tab.user_skills.iter().map(|s| s.name.as_str()).collect();
+    assert!(skill_names.contains(&"cfg-skill"), "{skill_names:?}");
+    assert!(skill_names.contains(&"shared-skill"), "{skill_names:?}");
+
+    fs::write(
+        gemini.join("config").join("config.json"),
+        r#"{"plugins":{"acme-pack":{"enabled":true}}}"#,
+    )
+    .unwrap();
+    let tab = adapter.list_tab().unwrap();
+    assert!(
+        tab.plugins
+            .iter()
+            .find(|p| p.id == "acme@config")
+            .unwrap()
+            .enabled
+    );
+    let _ = fs::remove_dir_all(root);
 }

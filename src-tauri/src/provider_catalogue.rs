@@ -138,8 +138,11 @@ impl AgentId {
                 display_name: "Antigravity",
                 binary: "agy",
                 binary_aliases: &[],
-                limits: None,
-                usage: None,
+                limits: Some(LimitsFacts {
+                    on_load: &[OnLoad::MarkFirstMessageSessions],
+                    ..LimitsFacts::named("Antigravity CLI", "Google")
+                }),
+                usage: Some(UsageProvider::Antigravity),
                 saved_accounts: false,
             },
             Self::Cursor => ProviderFacts {
@@ -210,6 +213,7 @@ impl AgentId {
 pub enum UsageProvider {
     Claude,
     Codex,
+    Antigravity,
     Muse,
 }
 
@@ -218,6 +222,7 @@ impl UsageProvider {
         match self {
             Self::Claude => AgentId::Claude,
             Self::Codex => AgentId::Codex,
+            Self::Antigravity => AgentId::Antigravity,
             Self::Muse => AgentId::Muse,
         }
     }

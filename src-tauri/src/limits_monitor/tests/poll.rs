@@ -246,7 +246,15 @@ fn a_notify_only_offer_is_told_after_the_limits_and_nothing_waits() {
     assert_eq!(
         monitor.io.effects(),
         [
-            Effect::Read(vec![AgentId::Claude, AgentId::Codex, AgentId::Muse], None),
+            Effect::Read(
+                vec![
+                    AgentId::Claude,
+                    AgentId::Codex,
+                    AgentId::Antigravity,
+                    AgentId::Muse
+                ],
+                None
+            ),
             Effect::Saved,
             told("Codex limit reached", "Weekly · all models reached 100% usage · you@example.com"),
             told(
@@ -316,12 +324,25 @@ fn a_spend_falling_due_reads_codex_afresh_and_nothing_else() {
 
     assert_eq!(
         before_due[0],
-        Effect::Read(vec![AgentId::Claude, AgentId::Codex, AgentId::Muse], None)
+        Effect::Read(
+            vec![
+                AgentId::Claude,
+                AgentId::Codex,
+                AgentId::Antigravity,
+                AgentId::Muse
+            ],
+            None
+        )
     );
     assert_eq!(
         monitor.io.effects()[0],
         Effect::Read(
-            vec![AgentId::Claude, AgentId::Codex, AgentId::Muse],
+            vec![
+                AgentId::Claude,
+                AgentId::Codex,
+                AgentId::Antigravity,
+                AgentId::Muse
+            ],
             Some(AgentId::Codex)
         )
     );
@@ -787,7 +808,12 @@ fn a_poll_tells_the_limits_then_the_offers_then_what_came_of_its_spends() {
         monitor.io.effects(),
         [
             Effect::Read(
-                vec![AgentId::Claude, AgentId::Codex, AgentId::Muse],
+                vec![
+                    AgentId::Claude,
+                    AgentId::Codex,
+                    AgentId::Antigravity,
+                    AgentId::Muse
+                ],
                 Some(AgentId::Codex)
             ),
             Effect::Saved,

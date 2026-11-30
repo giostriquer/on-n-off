@@ -1,5 +1,6 @@
 use crate::timestamp::TimestampExt;
 use jiff::Timestamp;
+mod antigravity;
 mod backend_memo;
 mod claude;
 pub(crate) mod claude_cli;
@@ -54,6 +55,7 @@ use snapshots::SnapshotStore;
 const DEFAULT_ACCOUNT: &str = "default";
 static CLAUDE_READ_LOCK: Mutex<()> = Mutex::new(());
 static CODEX_READ_LOCK: Mutex<()> = Mutex::new(());
+static ANTIGRAVITY_READ_LOCK: Mutex<()> = Mutex::new(());
 static MUSE_READ_LOCK: Mutex<()> = Mutex::new(());
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -216,12 +218,17 @@ fn limits_reader(agent: AgentId) -> Option<Reader> {
             login: codex_app_server::known_account,
             reread_login: |_| false,
         }),
+        AgentId::Antigravity => Some(Reader {
+            read: |home, _| antigravity::antigravity_current(home),
+            login: antigravity::known_account,
+            reread_login: |_| false,
+        }),
         AgentId::Muse => Some(Reader {
             read: |home, _| muse::muse_current(home),
             login: muse::known_account,
             reread_login: muse::reread_login,
         }),
-        AgentId::Antigravity | AgentId::Cursor => None,
+        AgentId::Cursor => None,
     }
 }
 
@@ -281,8 +288,9 @@ fn provider_read_lock(agent: AgentId) -> &'static Mutex<()> {
     match agent {
         AgentId::Claude => &CLAUDE_READ_LOCK,
         AgentId::Codex => &CODEX_READ_LOCK,
+        AgentId::Antigravity => &ANTIGRAVITY_READ_LOCK,
         AgentId::Muse => &MUSE_READ_LOCK,
-        AgentId::Antigravity | AgentId::Cursor => {
+        AgentId::Cursor => {
             unreachable!("unsupported providers do not run a limits read")
         }
     }

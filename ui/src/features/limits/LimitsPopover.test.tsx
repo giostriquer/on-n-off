@@ -83,10 +83,15 @@ beforeEach(() => {
               limits("codex", "codex-current", "current@codex.example", true),
               limits("codex", "codex-kept", "kept@codex.example", false),
             ]
-          : [
-              limits("muse", "muse-current", "current@muse.example", true),
-              limits("muse", "muse-kept", "kept@muse.example", false),
-            ],
+          : provider === "antigravity"
+            ? [
+                limits("antigravity", "antigravity-current", "current@antigravity.example", true),
+                limits("antigravity", "antigravity-kept", "kept@antigravity.example", false),
+              ]
+            : [
+                limits("muse", "muse-current", "current@muse.example", true),
+                limits("muse", "muse-kept", "kept@muse.example", false),
+              ],
     ),
   );
   onLimitsPopoverOpened.mockReset();
@@ -164,12 +169,17 @@ describe("LimitsPopover", () => {
       "Codex limits · current@codex.example",
       "Codex limits · kept@codex.example",
     ]);
+    const antigravity = screen.getByRole("region", { name: "Antigravity accounts" });
+    expect(within(antigravity).getAllByRole("article").map((entry) => entry.getAttribute("aria-label"))).toEqual([
+      "Antigravity limits · current@antigravity.example",
+      "Antigravity limits · kept@antigravity.example",
+    ]);
     const muse = screen.getByRole("region", { name: "Muse accounts" });
     expect(within(muse).getAllByRole("article").map((entry) => entry.getAttribute("aria-label"))).toEqual([
       "Muse limits · current@muse.example",
       "Muse limits · kept@muse.example",
     ]);
-    expect(screen.getAllByText("Remembered account")).toHaveLength(3);
+    expect(screen.getAllByText("Remembered account")).toHaveLength(4);
     expect(screen.queryByText("Refresh paused")).toBeNull();
     expect(screen.queryByRole("button", { name: /^Forget/ })).toBeNull();
   });
@@ -242,22 +252,23 @@ describe("LimitsPopover", () => {
 
   it("forces every provider read when Refresh is selected", async () => {
     renderPopover();
-    await waitFor(() => expect(screen.getAllByRole("article")).toHaveLength(6));
+    await waitFor(() => expect(screen.getAllByRole("article")).toHaveLength(8));
 
     fireEvent.click(screen.getByRole("button", { name: "Refresh limits" }));
 
-    await waitFor(() => expect(readLimits).toHaveBeenCalledTimes(6));
-    expect(readLimits.mock.calls.slice(3)).toEqual([
+    await waitFor(() => expect(readLimits).toHaveBeenCalledTimes(8));
+    expect(readLimits.mock.calls.slice(4)).toEqual([
       ["claude", true],
       ["codex", true],
+      ["antigravity", true],
       ["muse", true],
     ]);
-    expect(screen.getAllByRole("article")).toHaveLength(6);
+    expect(screen.getAllByRole("article")).toHaveLength(8);
   });
 
   it("keeps cached accounts visible and shows a provider refresh error", async () => {
     renderPopover();
-    await waitFor(() => expect(screen.getAllByRole("article")).toHaveLength(6));
+    await waitFor(() => expect(screen.getAllByRole("article")).toHaveLength(8));
     readLimits.mockRejectedValueOnce({ kind: "message", message: "Claude refresh failed" });
 
     fireEvent.click(screen.getByRole("button", { name: "Refresh limits" }));
@@ -265,7 +276,7 @@ describe("LimitsPopover", () => {
     expect(await screen.findByRole("alert", { name: "Claude refresh error" })).toHaveTextContent(
       "Claude refresh failed",
     );
-    expect(screen.getAllByRole("article")).toHaveLength(6);
+    expect(screen.getAllByRole("article")).toHaveLength(8);
   });
 
   it("hides the popover when Escape is pressed", async () => {
@@ -305,19 +316,20 @@ describe("LimitsPopover", () => {
 
   it("refetches stale provider data when the retained popover reopens", async () => {
     renderPopover();
-    await waitFor(() => expect(readLimits).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(readLimits).toHaveBeenCalledTimes(4));
     await waitFor(() => expect(openedHandler).not.toBeNull());
 
     vi.setSystemTime(new Date("2026-08-18T13:00:30Z"));
     await act(async () => openedHandler?.());
-    expect(readLimits).toHaveBeenCalledTimes(3);
+    expect(readLimits).toHaveBeenCalledTimes(4);
 
     vi.setSystemTime(new Date("2026-08-18T13:05:01Z"));
     await act(async () => openedHandler?.());
-    await waitFor(() => expect(readLimits).toHaveBeenCalledTimes(6));
-    expect(readLimits.mock.calls.slice(3)).toEqual([
+    await waitFor(() => expect(readLimits).toHaveBeenCalledTimes(8));
+    expect(readLimits.mock.calls.slice(4)).toEqual([
       ["claude", false],
       ["codex", false],
+      ["antigravity", false],
       ["muse", false],
     ]);
   });

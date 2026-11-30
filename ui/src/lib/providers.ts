@@ -64,7 +64,7 @@ type ProviderLook = {
 const LOOK: Readonly<Record<AgentId, ProviderLook>> = {
   claude: { icon: "#d97757", bar: "#d97757", chart: { light: "#d9773a", dark: "#d97757" } },
   codex: { icon: "var(--silkscreen)", bar: "var(--silkscreen)", chart: { light: "#2a2a2a", dark: "#ececec" } },
-  antigravity: { icon: "#3186ff", bar: "var(--mute)", chart: { light: "#6c727c", dark: "#8c939d" } },
+  antigravity: { icon: "#3186ff", bar: "#3186ff", chart: { light: "#256fe0", dark: "#3186ff" } },
   cursor: { icon: "var(--silkscreen)", bar: "#7aa2ff", chart: { light: "#3b6dff", dark: "#7aa2ff" } },
   muse: { icon: "#0082fb", bar: "#0082fb", chart: { light: "#0082fb", dark: "#0082fb" } },
 };

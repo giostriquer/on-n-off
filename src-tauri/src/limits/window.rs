@@ -17,6 +17,7 @@ const RESET_DROP_POINTS: f64 = 0.5;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Scope {
     AllModels,
+    Primary(String),
     Model(String),
 }
 
@@ -63,15 +64,17 @@ impl QuotaWindow {
     fn kind(&self) -> LimitWindowKind {
         match (&self.scope, self.length) {
             (Scope::Model(_), _) => LimitWindowKind::Model,
-            (Scope::AllModels, Some(length)) if length < WEEKLY_FROM => LimitWindowKind::Session,
-            (Scope::AllModels, _) => LimitWindowKind::Weekly,
+            (Scope::AllModels | Scope::Primary(_), Some(length)) if length < WEEKLY_FROM => {
+                LimitWindowKind::Session
+            }
+            (Scope::AllModels | Scope::Primary(_), _) => LimitWindowKind::Weekly,
         }
     }
 
     fn label(&self) -> String {
         let scope = match &self.scope {
             Scope::AllModels => ALL_MODELS,
-            Scope::Model(name) => name.as_str(),
+            Scope::Primary(name) | Scope::Model(name) => name.as_str(),
         };
         format!("{}{SEPARATOR}{scope}", length_name(self.length))
     }

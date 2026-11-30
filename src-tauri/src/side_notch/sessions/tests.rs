@@ -132,3 +132,77 @@ fn other_providers_have_no_sessions_and_ordering_caps_the_list() {
     assert_eq!(sessions[0].id, "19");
     fs::remove_dir_all(home).unwrap();
 }
+
+#[test]
+fn antigravity_reads_presence_and_recent_user_sessions_skipping_subagents() {
+    let home = crate::paths::scratch_dir("notch-antigravity-sessions");
+    let cli_root = crate::paths::antigravity_cli_root_for(&home);
+    let write_transcript = |id: &str, lines: &[serde_json::Value]| {
+        let dir = cli_root
+            .join("brain")
+            .join(id)
+            .join(".system_generated")
+            .join("logs");
+        fs::create_dir_all(&dir).unwrap();
+        let body: String = lines.iter().map(|line| format!("{line}\n")).collect();
+        fs::write(dir.join("transcript.jsonl"), body).unwrap();
+    };
+    write_transcript(
+        "conv-live-aa",
+        &[
+            serde_json::json!({
+                "type": "USER_INPUT",
+                "cwd": "/Users/me/Documents/acme/webapp",
+                "content": "hello"
+            }),
+            serde_json::json!({
+                "type": "PLANNER_RESPONSE",
+                "tool_calls": [{ "name": "read_file" }]
+            }),
+        ],
+    );
+    write_transcript(
+        "conv-idle-bb",
+        &[
+            serde_json::json!({
+                "type": "USER_INPUT",
+                "content": "done"
+            }),
+            serde_json::json!({
+                "type": "PLANNER_RESPONSE",
+                "content": "all set"
+            }),
+        ],
+    );
+    write_transcript(
+        "conv-subagent-cc",
+        &[serde_json::json!({
+            "type": "PLANNER_RESPONSE",
+            "content": "background subagent"
+        })],
+    );
+    fs::create_dir_all(cli_root.join("presence")).unwrap();
+    fs::write(cli_root.join("presence").join("conv-live-aa.lock"), "").unwrap();
+
+    let sessions = read(AgentId::Antigravity, &home, Timestamp::now());
+    assert_eq!(sessions.len(), 2, "{sessions:?}");
+    let live = sessions
+        .iter()
+        .find(|session| session.id == "conv-live-aa")
+        .unwrap();
+    assert_eq!(live.status, SessionStatus::Working);
+    assert_eq!(live.project, "webapp");
+    assert_eq!(live.name, "webapp-aa");
+    assert_eq!(live.place, "Terminal");
+    let idle = sessions
+        .iter()
+        .find(|session| session.id == "conv-idle-bb")
+        .unwrap();
+    assert_eq!(idle.status, SessionStatus::Idle);
+    assert_eq!(idle.project, "Antigravity");
+    assert_eq!(idle.name, "Antigravity-bb");
+    assert!(sessions
+        .iter()
+        .all(|session| session.id != "conv-subagent-cc"));
+    fs::remove_dir_all(home).unwrap();
+}

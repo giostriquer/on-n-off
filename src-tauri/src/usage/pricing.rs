@@ -145,6 +145,7 @@ fn unpriceable_models() -> &'static HashSet<&'static str> {
             "sonnet",
             "haiku",
             "fable",
+            "antigravity",
         ])
     })
 }

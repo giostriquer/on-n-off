@@ -6,7 +6,7 @@ import { hasSavedAccounts, LIMITS_PROVIDERS, providerLabel, type LimitsProvider 
 import type { AgentId } from "$lib/types";
 import { SharedReads } from "$lib/sharedReads/announcements";
 import { Limits } from "./Limits";
-import { NOW, REMEMBERED, okClaude, okCodex, okMuse, staleCodex } from "./readingFixtures";
+import { NOW, REMEMBERED, okAntigravity, okClaude, okCodex, okMuse, staleCodex } from "./readingFixtures";
 
 const readAccounts = vi.hoisted(() => vi.fn());
 const readLimits = vi.hoisted(() => vi.fn());
@@ -26,7 +26,7 @@ vi.mock("$lib/api", () => ({
   readCodexSubscription: vi.fn().mockResolvedValue(null),
 }));
 
-const CURRENT: Record<LimitsProvider, (overrides?: Partial<LimitsColumnEntry>) => LimitsColumnEntry> = { claude: okClaude, codex: okCodex, muse: okMuse };
+const CURRENT: Record<LimitsProvider, (overrides?: Partial<LimitsColumnEntry>) => LimitsColumnEntry> = { claude: okClaude, codex: okCodex, antigravity: okAntigravity, muse: okMuse };
 
 const label = (provider: LimitsProvider) => CURRENT[provider]().account!.label!;
 const oldLabel = (provider: LimitsProvider) => `old@${provider}.example`;
@@ -90,7 +90,7 @@ describe.each(LIMITS_PROVIDERS)("every %s card", (provider) => {
     const current = await screen.findByRole("region", { name: `${name} limits · ${label(provider)}` });
     expect(within(current).getByTestId("account-tags")).toBeInTheDocument();
     const signedIn = openMenu(current, label(provider));
-    expect([signedIn[0], signedIn.at(-1)]).toEqual(["Check limits now", "Sign out"]);
+    expect([signedIn[0], signedIn.at(-1)]).toEqual(["Check limits now", hasSavedAccounts(provider) ? "Sign out" : "Edit category"]);
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     const history = openMenu(card(`${name} limits · ${oldLabel(provider)}`), oldLabel(provider));
     expect([history[0], history.at(-1)]).toEqual(["Check limits now", "Remove account"]);

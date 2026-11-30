@@ -4,14 +4,14 @@ import type { LimitsColumnEntry } from "$lib/limitsTypes";
 import { LIMITS_PROVIDERS, type LimitsProvider } from "$lib/providers";
 import { cardActionPlan, checkNowEntry, type AccountList, type CardActionPlan } from "./cardActionPlan";
 import { limitCards, type LimitCard, type NativeLogin } from "./limitCards";
-import { NOW, REMEMBERED, lastObserved, okClaude, okCodex, okMuse, staleCodex, unavailable, withSavedProfiles } from "./readingFixtures";
+import { NOW, REMEMBERED, lastObserved, okAntigravity, okClaude, okCodex, okMuse, staleCodex, unavailable, withSavedProfiles } from "./readingFixtures";
 
 const AT_NOW = Date.parse(NOW);
 const DAY = 86_400_000;
 const before = (days: number) => new Date(AT_NOW - days * DAY).toISOString();
 const BANKED = { availableCount: 1, nextExpiresAt: null };
 
-const READING: Record<LimitsProvider, (overrides?: Partial<LimitsColumnEntry>) => LimitsColumnEntry> = { claude: okClaude, codex: okCodex, muse: okMuse };
+const READING: Record<LimitsProvider, (overrides?: Partial<LimitsColumnEntry>) => LimitsColumnEntry> = { claude: okClaude, codex: okCodex, antigravity: okAntigravity, muse: okMuse };
 
 function reading(provider: LimitsProvider, overrides: Partial<LimitsColumnEntry> = {}): LimitsColumnEntry {
   return READING[provider]({ resetCredits: BANKED, ...overrides });
@@ -143,6 +143,20 @@ const TABLE: Record<LimitsProvider, Record<State, Expected>> = {
     remembered: { menu: "checkNow category archive resetAlert remove", footer: "signIn" },
     "pending automatic spend": { menu: CODEX_SAVED, footer: "useAccount switchAnyway automaticSpend" },
     "no account manager": { menu: "checkNow category resetAlert", footer: "useBankedReset automaticSpend" },
+  },
+  antigravity: {
+    "current confirmed": { menu: SIGNED_IN, footer: "" },
+    "current failed": { menu: SIGNED_IN, footer: "tryAgain" },
+    "current unconfirmed": { menu: "checkNow category signOut-", footer: "saveAccount-" },
+    "current unsaved": { menu: "checkNow category signOut", footer: "saveAccount" },
+    saved: { menu: SAVED, footer: "useAccount" },
+    "needs login": { menu: SAVED, footer: "signIn" },
+    "sign-in ended": { menu: SAVED, footer: "signInAgain" },
+    "term ended": { menu: SAVED, footer: "useAccount" },
+    "signing in": { menu: "checkNow category- signInAgain- archive- remove-", footer: "cancelSignIn" },
+    remembered: { menu: "checkNow category archive remove", footer: "signIn" },
+    "pending automatic spend": { menu: SAVED, footer: "useAccount switchAnyway" },
+    "no account manager": { menu: "checkNow category", footer: "" },
   },
   muse: {
     "current confirmed": { menu: SIGNED_IN, footer: "" },

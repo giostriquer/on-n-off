@@ -29,7 +29,8 @@ fn after(source: Source) -> Option<Source> {
     match source {
         Source::Accounts => Some(Source::LimitsClaude),
         Source::LimitsClaude => Some(Source::LimitsCodex),
-        Source::LimitsCodex => Some(Source::LimitsMuse),
+        Source::LimitsCodex => Some(Source::LimitsAntigravity),
+        Source::LimitsAntigravity => Some(Source::LimitsMuse),
         Source::LimitsMuse => Some(Source::GithubPrs),
         Source::GithubPrs => Some(Source::ResetSpends),
         Source::ResetSpends => None,

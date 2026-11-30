@@ -161,9 +161,10 @@ describe("Usage providers", () => {
       return (name.parentElement!.parentElement!.querySelector(".h-full") as HTMLElement).style.background;
     };
     const names = within(totals).getAllByText(/^(Claude|Codex|Antigravity|Cursor|Muse)$/).filter((element) => element.tagName === "SPAN");
-    expect(names.map((element) => element.textContent)).toEqual(["Codex", "Claude", "Muse"]);
+    expect(names.map((element) => element.textContent)).toEqual(["Codex", "Claude", "Antigravity", "Muse"]);
     expect(bar("Claude")).toBe("rgb(217, 119, 87)");
     expect(bar("Codex")).toBe("var(--silkscreen)");
+    expect(bar("Antigravity")).toBe("rgb(49, 134, 255)");
     expect(bar("Muse")).toBe("rgb(0, 130, 251)");
   });
 
@@ -172,7 +173,7 @@ describe("Usage providers", () => {
     usageSummary.mockResolvedValue({ ...empty, buckets: [], sources: empty.sources.map((source) => ({ ...source, status: "missing" as const })) });
     renderUsage();
 
-    expect(await screen.findByText("No Claude, Codex or Muse session transcripts found on this machine.")).toBeInTheDocument();
+    expect(await screen.findByText("No Claude, Codex, Antigravity or Muse session transcripts found on this machine.")).toBeInTheDocument();
   });
 });
 

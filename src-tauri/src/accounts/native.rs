@@ -36,7 +36,7 @@ pub(super) fn refuse_env_credentials(
     Ok(())
 }
 
-pub(super) fn cli(provider: AgentId, name: &str) -> Command {
+pub(crate) fn cli(provider: AgentId, name: &str) -> Command {
     #[cfg(test)]
     if let Some(program) = TEST_CLI.with(|cli| cli.borrow().clone()) {
         return crate::cli::AgentCli::new(program).command();

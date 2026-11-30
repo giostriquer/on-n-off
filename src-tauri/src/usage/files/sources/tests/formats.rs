@@ -79,6 +79,7 @@ fn each_provider_reports_its_first_transcript_directory_and_whether_any_exists()
     let nested = home.join(".claude").join("projects");
     let flat = home.join("projects");
     let sessions = home.join(".codex").join("sessions");
+    let antigravity = crate::paths::antigravity_cli_root_for(&home).join("brain");
     let muse = crate::paths::muse_data_for(&home).join("sessions");
 
     assert_eq!(
@@ -86,18 +87,21 @@ fn each_provider_reports_its_first_transcript_directory_and_whether_any_exists()
         [
             (UsageProvider::Claude, nested.clone(), false),
             (UsageProvider::Codex, sessions.clone(), false),
+            (UsageProvider::Antigravity, antigravity.clone(), false),
             (UsageProvider::Muse, muse.clone(), false),
         ]
     );
 
     std::fs::create_dir_all(&flat).unwrap();
     std::fs::create_dir_all(home.join(".codex").join("archived_sessions")).unwrap();
+    std::fs::create_dir_all(&antigravity).unwrap();
     std::fs::create_dir_all(&muse).unwrap();
     assert_eq!(
         dirs(&home),
         [
             (UsageProvider::Claude, flat, true),
             (UsageProvider::Codex, sessions.clone(), true),
+            (UsageProvider::Antigravity, antigravity.clone(), true),
             (UsageProvider::Muse, muse.clone(), true),
         ]
     );

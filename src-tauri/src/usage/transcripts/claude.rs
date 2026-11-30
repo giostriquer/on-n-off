@@ -26,7 +26,7 @@ impl Format for Claude {
         &["\"usage\""]
     }
 
-    fn line_reader(&self) -> LineReader {
+    fn line_reader(&self, _path: &Path) -> LineReader {
         Box::new(parse_line)
     }
 

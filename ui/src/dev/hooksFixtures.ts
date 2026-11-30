@@ -105,9 +105,37 @@ const CODEX: HookDto[] = [
   },
 ];
 
+const ANTIGRAVITY: HookDto[] = [
+  {
+    id: ":config/hooks.json#lint-checker:post_tool_use:0:0",
+    event: "PostToolUse",
+    matcher: "run_command",
+    handler: "command",
+    command: "~/.gemini/config/scripts/lint.sh",
+    source: "config/hooks.json",
+    pluginId: null,
+    description: "lint-checker",
+    enabled: true,
+  },
+  {
+    id: "acme-terminal@config:hooks.json#acme:stop:0:0",
+    event: "Stop",
+    matcher: "",
+    handler: "command",
+    command: "acme-terminal-hook Stop",
+    source: "acme-terminal",
+    pluginId: "acme-terminal@config",
+    description: "Reports session status to the terminal.",
+    enabled: true,
+  },
+];
+
 export function hooksFor(agentId: AgentId): HookDto[] {
   if (agentId === "claude") {
     return CLAUDE;
   }
-  return agentId === "codex" ? CODEX : [];
+  if (agentId === "codex") {
+    return CODEX;
+  }
+  return agentId === "antigravity" ? ANTIGRAVITY : [];
 }

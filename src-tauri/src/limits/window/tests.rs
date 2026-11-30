@@ -33,13 +33,28 @@ fn model(name: &str) -> Scope {
 #[test]
 fn every_fact_becomes_one_window_kind_label_meter_and_length() {
     let all = || Scope::AllModels;
-    let rows: [(QuotaWindow, LimitWindowKind, &str, f64, Option<u64>); 18] = [
+    let primary = |name: &str| Scope::Primary(name.into());
+    let rows: [(QuotaWindow, LimitWindowKind, &str, f64, Option<u64>); 20] = [
         (
             fact(all(), Some(FIVE_HOURS), 41.0),
             LimitWindowKind::Session,
             "5 hour · all models",
             41.0,
             Some(18_000),
+        ),
+        (
+            fact(primary("Gemini"), Some(FIVE_HOURS), 22.0),
+            LimitWindowKind::Session,
+            "5 hour · Gemini",
+            22.0,
+            Some(18_000),
+        ),
+        (
+            fact(primary("Gemini"), Some(ONE_WEEK), 44.0),
+            LimitWindowKind::Weekly,
+            "Weekly · Gemini",
+            44.0,
+            Some(604_800),
         ),
         (
             fact(all(), Some(minutes(60)), 7.0),

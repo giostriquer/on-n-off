@@ -82,6 +82,21 @@ const CODEX: ReadCard[] = [
   },
 ];
 
+const ANTIGRAVITY: ReadCard[] = [
+  {
+    provider: "antigravity",
+    status: "ok",
+    account: { id: "default", label: null },
+    currentAccount: true,
+    windows: [
+      { id: "gemini-weekly", label: "Weekly · Gemini", kind: "weekly", usedPercent: 18, resetsAt: at(6 * 24 * 60 + 20 * 60), windowSeconds: 604_800, observedAt: OBSERVED },
+      { id: "gemini-5h", label: "5 hour · Gemini", kind: "session", usedPercent: 35, resetsAt: at(4 * 60 + 20), windowSeconds: 18_000, observedAt: OBSERVED },
+      { id: "3p-weekly", label: "Weekly · Claude & GPT", kind: "model", usedPercent: 0, resetsAt: null, windowSeconds: 604_800, observedAt: OBSERVED, startsOnFirstMessage: true },
+      { id: "3p-5h", label: "5 hour · Claude & GPT", kind: "model", usedPercent: 0, resetsAt: null, windowSeconds: 18_000, observedAt: OBSERVED, startsOnFirstMessage: true },
+    ],
+  },
+];
+
 const MUSE: ReadCard[] = [
   {
     provider: "muse",
@@ -452,15 +467,15 @@ export const LIMITS_SCENARIOS: Record<string, () => LimitsScenario> = {
   archivedAccounts,
 };
 
-const OK = { claude: () => CLAUDE, codex: () => CODEX, muse: () => MUSE };
+const OK: Record<LimitsProvider, () => ReadCard[]> = { claude: () => CLAUDE, codex: () => CODEX, antigravity: () => ANTIGRAVITY, muse: () => MUSE };
 
 export function limitsScenario(name: string) {
   const chosen: LimitsScenario = Object.hasOwn(LIMITS_SCENARIOS, name) ? LIMITS_SCENARIOS[name]() : {};
   const provider = (agent: unknown) => (isAgentId(agent) && hasLimits(agent) ? agent : null);
-  const archived: Record<LimitsProvider, Set<string>> = { claude: new Set(chosen.archived?.claude), codex: new Set(chosen.archived?.codex), muse: new Set(chosen.archived?.muse) };
-  const forgotten: Record<LimitsProvider, Set<string>> = { claude: new Set(), codex: new Set(), muse: new Set() };
-  const removedLogins: Record<LimitsProvider, Set<string>> = { claude: new Set(), codex: new Set(), muse: new Set() };
-  const categories: Record<LimitsProvider, Map<string, string | null>> = { claude: new Map(), codex: new Map(), muse: new Map() };
+  const archived: Record<LimitsProvider, Set<string>> = { claude: new Set(chosen.archived?.claude), codex: new Set(chosen.archived?.codex), antigravity: new Set(chosen.archived?.antigravity), muse: new Set(chosen.archived?.muse) };
+  const forgotten: Record<LimitsProvider, Set<string>> = { claude: new Set(), codex: new Set(), antigravity: new Set(), muse: new Set() };
+  const removedLogins: Record<LimitsProvider, Set<string>> = { claude: new Set(), codex: new Set(), antigravity: new Set(), muse: new Set() };
+  const categories: Record<LimitsProvider, Map<string, string | null>> = { claude: new Map(), codex: new Map(), antigravity: new Map(), muse: new Map() };
   const accountsOf = (which: LimitsProvider) => {
     const answer = chosen.accounts?.[which];
     return answer ? answer() : savedAccounts(which);

@@ -143,18 +143,19 @@
         "how": "agy plugin uninstall"
       },
       "uninstallFrom": [
-        "cli"
+        "cli",
+        "config"
       ],
       "update": {
         "by": "refused",
         "how": "not implemented yet",
         "reason": "update is not implemented yet"
       },
-      "readsHooks": false
+      "readsHooks": true
     },
     "cliFound": {
       "pluginToggle": true,
-      "readsHooks": false,
+      "readsHooks": true,
       "cliOk": true,
       "cliError": null,
       "installGit": true,
@@ -162,7 +163,7 @@
     },
     "cliMissing": {
       "pluginToggle": false,
-      "readsHooks": false,
+      "readsHooks": true,
       "cliOk": false,
       "cliError": "Antigravity CLI not found.",
       "installGit": false,

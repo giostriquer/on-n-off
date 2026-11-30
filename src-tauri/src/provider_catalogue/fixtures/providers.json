@@ -16,11 +16,13 @@
   "notchDefault": [
     "claude",
     "codex",
+    "antigravity",
     "muse"
   ],
   "withLimits": {
     "claude": true,
     "codex": true,
+    "antigravity": true,
     "muse": true
   },
   "withSavedAccounts": {
@@ -38,6 +40,11 @@
       "subscriptionTerm": "codex",
       "bankedResets": "codex",
       "paidResetOffer": "codex"
+    },
+    "antigravity": {
+      "subscriptionTerm": null,
+      "bankedResets": null,
+      "paidResetOffer": null
     },
     "muse": {
       "subscriptionTerm": null,
@@ -68,9 +75,9 @@
       "displayName": "Antigravity",
       "binary": "agy",
       "binaryAliases": [],
-      "limitsReader": false,
-      "limitsClient": null,
-      "usage": null,
+      "limitsReader": true,
+      "limitsClient": "Antigravity CLI",
+      "usage": "antigravity",
       "savedAccounts": false
     },
     "cursor": {

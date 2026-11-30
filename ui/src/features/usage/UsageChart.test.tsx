@@ -46,11 +46,11 @@ describe("UsageChart", () => {
   it("draws a band for every provider Usage reads, in the theme's colours", async () => {
     render(<UsageChart folded={folded} metric="cost" onMetricChange={() => undefined} sinceDay="2026-08-15" untilDay="2026-08-15" />);
 
-    expect(drawnColors()).toEqual({ domain: ["claude", "codex", "muse"], range: ["#d9773a", "#2a2a2a", "#0082fb"] });
+    expect(drawnColors()).toEqual({ domain: ["claude", "codex", "antigravity", "muse"], range: ["#d9773a", "#2a2a2a", "#256fe0", "#0082fb"] });
 
     act(() => document.documentElement.classList.add("dark"));
     await waitFor(() =>
-      expect(drawnColors()).toEqual({ domain: ["claude", "codex", "muse"], range: ["#d97757", "#ececec", "#0082fb"] }),
+      expect(drawnColors()).toEqual({ domain: ["claude", "codex", "antigravity", "muse"], range: ["#d97757", "#ececec", "#3186ff", "#0082fb"] }),
     );
   });
 });

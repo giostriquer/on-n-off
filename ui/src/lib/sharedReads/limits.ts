@@ -14,6 +14,7 @@ function limitsKey(provider: LimitsProvider) {
 export const limitsAnnouncements = {
   "limits:claude": [limitsKey("claude")],
   "limits:codex": [limitsKey("codex")],
+  "limits:antigravity": [limitsKey("antigravity")],
   "limits:muse": [limitsKey("muse")],
 } satisfies Record<Extract<SharedReadSource, `limits:${LimitsProvider}`>, readonly QueryKey[]>;
 

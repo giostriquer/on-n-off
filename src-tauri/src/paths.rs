@@ -47,12 +47,20 @@ pub fn codex_root() -> Result<PathBuf, AdapterError> {
     Ok(codex_root_for(&user_home()?))
 }
 
+pub fn agents_skills_root_for(home: &std::path::Path) -> PathBuf {
+    home.join(".agents").join("skills")
+}
+
 pub fn agents_skills_root() -> Result<PathBuf, AdapterError> {
-    Ok(user_home()?.join(".agents").join("skills"))
+    Ok(agents_skills_root_for(&user_home()?))
+}
+
+pub fn gemini_root_for(home: &std::path::Path) -> PathBuf {
+    home.join(".gemini")
 }
 
 pub fn gemini_root() -> Result<PathBuf, AdapterError> {
-    Ok(user_home()?.join(".gemini"))
+    Ok(gemini_root_for(&user_home()?))
 }
 
 pub fn cursor_root() -> Result<PathBuf, AdapterError> {
@@ -150,8 +158,12 @@ pub fn muse_data_root() -> Result<PathBuf, AdapterError> {
     Ok(muse_data_for(&user_home()?))
 }
 
+pub fn antigravity_cli_root_for(home: &std::path::Path) -> PathBuf {
+    gemini_root_for(home).join("antigravity-cli")
+}
+
 pub fn antigravity_cli_root() -> Result<PathBuf, AdapterError> {
-    Ok(gemini_root()?.join("antigravity-cli"))
+    Ok(antigravity_cli_root_for(&user_home()?))
 }
 
 pub fn antigravity_config_plugins() -> Result<PathBuf, AdapterError> {

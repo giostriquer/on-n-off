@@ -43,7 +43,12 @@ fn refresh_forces_one_read_of_everything_then_reads_go_back_to_unforced() {
 
     rig.act(Inbound::Action(Action::Refresh));
     let asked = app.take_asked();
-    for agent in [AgentId::Claude, AgentId::Codex, AgentId::Muse] {
+    for agent in [
+        AgentId::Claude,
+        AgentId::Codex,
+        AgentId::Muse,
+        AgentId::Antigravity,
+    ] {
         assert!(asked.contains(&Asked::Limits(agent, true)), "{agent:?}");
         assert!(asked.contains(&Asked::Sessions(agent)), "{agent:?}");
     }
@@ -64,7 +69,7 @@ fn a_read_that_never_reports_back_releases_its_slot_after_a_minute() {
     let mut rig = Rig::new(app.clone(), snapshot());
     rig.tick(Duration::ZERO);
     let started = app.world().held.len();
-    assert_eq!(started, 5, "three providers, the sessions and the PRs");
+    assert_eq!(started, 6, "four providers, the sessions and the PRs");
 
     rig.tick(Duration::from_secs(60));
     assert_eq!(app.world().held.len(), started, "one read in flight each");
@@ -96,14 +101,15 @@ fn sessions_are_read_every_ten_seconds_for_the_selected_providers() {
         [
             Asked::Sessions(AgentId::Claude),
             Asked::Sessions(AgentId::Codex),
-            Asked::Sessions(AgentId::Muse)
+            Asked::Sessions(AgentId::Muse),
+            Asked::Sessions(AgentId::Antigravity)
         ]
     );
 
     rig.tick(Duration::from_millis(9_800));
     assert!(sessions(app.take_asked()).is_empty());
     rig.tick(Duration::from_millis(200));
-    assert_eq!(sessions(app.take_asked()).len(), 3);
+    assert_eq!(sessions(app.take_asked()).len(), 4);
 }
 
 #[test]

@@ -294,5 +294,10 @@ fn read_error_after_valid_line_rejects_partial_records() {
     ]
     .into_iter();
 
-    assert!(records_of(lines, format_of(UsageProvider::Claude)).is_none());
+    assert!(records_of(
+        lines,
+        format_of(UsageProvider::Claude),
+        Path::new("transcript.jsonl")
+    )
+    .is_none());
 }
