@@ -13,10 +13,11 @@ mod wire;
 
 type Job = Box<dyn FnOnce() + Send>;
 
-const READ_ALL: [Asked; 3] = [
+const READ_ALL: [Asked; 4] = [
     Asked::Limits(AgentId::Claude, false),
     Asked::Limits(AgentId::Codex, false),
     Asked::Limits(AgentId::Muse, false),
+    Asked::Limits(AgentId::Antigravity, false),
 ];
 
 #[derive(Clone, Debug, PartialEq)]

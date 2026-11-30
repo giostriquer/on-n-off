@@ -55,7 +55,7 @@ function backendArchives(provider: LimitsProvider, accountId: string, archived: 
 }
 
 function serve(codex: LimitsColumnEntry[], claude: LimitsColumnEntry[] = [okClaude()], muse: LimitsColumnEntry[] = []) {
-  columns = { claude, codex, muse };
+  columns = { claude, codex, antigravity: [], muse };
 }
 
 function savedLogins(profiles: SavedProfile[]) {

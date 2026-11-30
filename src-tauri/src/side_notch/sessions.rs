@@ -4,6 +4,7 @@ use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use std::{collections::HashSet, fs, path::Path, time::SystemTime};
 
+mod antigravity;
 mod rollouts;
 
 pub const MAX_SESSIONS: usize = 12;
@@ -42,8 +43,11 @@ pub fn read(agent: AgentId, home: &Path, now: Timestamp) -> Vec<LiveSession> {
         AgentId::Codex => {
             rollouts::read(&rollouts::CODEX, &crate::paths::codex_root_for(home), now)
         }
+        AgentId::Antigravity => {
+            antigravity::read(&crate::paths::antigravity_cli_root_for(home), now)
+        }
         AgentId::Muse => rollouts::read(&rollouts::MUSE, &crate::paths::muse_data_for(home), now),
-        AgentId::Antigravity | AgentId::Cursor => Vec::new(),
+        AgentId::Cursor => Vec::new(),
     }
 }
 

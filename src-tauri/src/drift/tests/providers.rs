@@ -228,7 +228,10 @@ fn local_rows(id: AgentId) -> Vec<Row> {
             ("toolkit@workshop", "0.5.0", "0.5.0", false),
             ("workbench@workshop", "0.22.1", "0.23.0", true),
         ],
-        AgentId::Antigravity => vec![("alpha@cli", "", "", false), ("beta@config", "", "", false)],
+        AgentId::Antigravity => vec![
+            ("alpha@cli", "1.0.0", "", false),
+            ("beta@config", "", "", false),
+        ],
         AgentId::Cursor => vec![("acme@local", "2.1.0", "", false)],
         AgentId::Muse => vec![
             ("acme-tools@acme", "1.0.0", "2.0.0", true),

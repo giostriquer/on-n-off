@@ -304,7 +304,7 @@ fn every_provider_lists_its_own_rows_switchable_only_as_it_allows() {
             &[
                 "plugin alpha@cli on switchable",
                 "  skill alpha-skill of alpha@cli [] on",
-                "plugin beta@config on",
+                "plugin beta@config on switchable",
                 "skill solo (Antigravity user) [] on",
                 "mcp github npx [] on switchable",
             ],
@@ -377,7 +377,7 @@ fn every_provider_shows_what_a_project_brings_marked_and_never_switched() {
             &[
                 "plugin alpha@cli on switchable",
                 "  skill alpha-skill of alpha@cli [] on",
-                "plugin beta@config on",
+                "plugin beta@config on switchable",
                 "plugin project:other@workspace on",
                 "plugin project:ws@workspace on",
                 "  skill ws-skill of ws@workspace [project] on",

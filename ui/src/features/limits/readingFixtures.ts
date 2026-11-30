@@ -51,6 +51,20 @@ export function okCodex(overrides: Partial<LimitsColumnEntry> = {}): LimitsColum
   };
 }
 
+export function okAntigravity(overrides: Partial<LimitsColumnEntry> = {}): LimitsColumnEntry {
+  return {
+    provider: "antigravity",
+    status: "ok",
+    account: { id: "default", label: "you@antigravity.example" },
+    currentAccount: true,
+    windows: [
+      { id: "gemini-weekly", label: "Weekly · Gemini", kind: "weekly", usedPercent: 18, resetsAt: "2026-08-24T20:00:00Z", windowSeconds: 604_800, observedAt: NOW },
+      { id: "gemini-5h", label: "5 hour · Gemini", kind: "session", usedPercent: 35, resetsAt: "2026-08-18T00:20:00Z", windowSeconds: 18_000, observedAt: NOW },
+    ],
+    ...overrides,
+  };
+}
+
 export function okMuse(overrides: Partial<LimitsColumnEntry> = {}): LimitsColumnEntry {
   return {
     provider: "muse",

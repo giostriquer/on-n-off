@@ -322,8 +322,86 @@ fn only_the_providers_with_hook_files_say_they_read_hooks() {
 
     assert!(claude.capabilities().reads_hooks && AgentInfo::of(&claude).reads_hooks);
     assert!(codex.capabilities().reads_hooks && AgentInfo::of(&codex).reads_hooks);
-    assert!(!antigravity.capabilities().reads_hooks && !AgentInfo::of(&antigravity).reads_hooks);
+    assert!(antigravity.capabilities().reads_hooks && AgentInfo::of(&antigravity).reads_hooks);
     assert!(!cursor.capabilities().reads_hooks && !AgentInfo::of(&cursor).reads_hooks);
+}
+
+#[test]
+fn antigravity_reads_user_and_enabled_plugin_hooks_preserving_disabled_groups() {
+    let home = crate::paths::scratch_dir("on-n-off-hooks-antigravity");
+    let gemini = home.join(".gemini");
+    for (name, command) in [("on", "acme on"), ("off", "acme off")] {
+        let plugin = gemini.join("config/plugins").join(name);
+        fs::create_dir_all(&plugin).unwrap();
+        fs::write(
+            plugin.join("plugin.json"),
+            format!(r#"{{ "name": "{name}" }}"#),
+        )
+        .unwrap();
+        write_hook_file(
+            &plugin,
+            "hooks.json",
+            &format!(
+                r#"{{
+                    "active-group": {{
+                        "enabled": true,
+                        "Stop": [{{ "type": "command", "command": "{command}", "timeout": 5 }}]
+                    }},
+                    "muted-group": {{
+                        "enabled": false,
+                        "Stop": [{{ "type": "command", "command": "acme muted" }}]
+                    }}
+                }}"#
+            ),
+        );
+    }
+    write_hook_file(
+        &gemini,
+        "config/hooks.json",
+        r#"{
+            "user-group": {
+                "enabled": true,
+                "PostToolUse": [
+                    { "matcher": "run_command", "hooks": [{ "type": "command", "command": "acme user" }] }
+                ]
+            }
+        }"#,
+    );
+    fs::write(
+        gemini.join("config/config.json"),
+        r#"{ "plugins": { "on": { "enabled": true }, "off": { "enabled": false } } }"#,
+    )
+    .unwrap();
+
+    let tab = crate::antigravity::AntigravityAdapter::at(gemini)
+        .list_tab()
+        .unwrap();
+
+    assert_eq!(commands(&tab.hooks), ["acme user", "acme on", "acme muted"]);
+    let post_tool = tab
+        .hooks
+        .iter()
+        .find(|hook| hook.command == "acme user")
+        .unwrap();
+    assert_eq!(post_tool.event, "PostToolUse");
+    assert_eq!(post_tool.matcher, "run_command");
+    assert!(post_tool.enabled);
+    let plugin_hook = tab
+        .hooks
+        .iter()
+        .find(|hook| hook.command == "acme on")
+        .unwrap();
+    assert_eq!(plugin_hook.plugin_id.as_deref(), Some("on@config"));
+    assert_eq!(plugin_hook.event, "Stop");
+    assert!(plugin_hook.enabled);
+    let muted_hook = tab
+        .hooks
+        .iter()
+        .find(|hook| hook.command == "acme muted")
+        .unwrap();
+    assert_eq!(muted_hook.plugin_id.as_deref(), Some("on@config"));
+    assert!(!muted_hook.enabled);
+    let _ = fs::remove_dir_all(home);
 }
 
 #[test]

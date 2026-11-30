@@ -262,7 +262,7 @@ export type ItemStatus = {
 
 export type UpdateItemMode = "overwrite" | "dismiss";
 
-export type SharedReadSource = "accounts" | "limits:claude" | "limits:codex" | "limits:muse" | "github:prs" | "limits:reset-spends";
+export type SharedReadSource = "accounts" | "limits:claude" | "limits:codex" | "limits:antigravity" | "limits:muse" | "github:prs" | "limits:reset-spends";
 
 export type SharedReadChanged = {
   source: SharedReadSource;

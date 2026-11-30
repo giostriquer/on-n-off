@@ -508,7 +508,7 @@ pub const WARN_AMBER: Color = [224, 179, 65, 255];
 const CLAUDE_ORANGE: Color = [217, 119, 87, 255];
 const CODEX_INK: Color = [238, 240, 242, 255];
 const CURSOR_BLUE: Color = [122, 162, 255, 255];
-const ANTIGRAVITY_MUTE: Color = [140, 147, 157, 255];
+const ANTIGRAVITY_BLUE: Color = [49, 134, 255, 255];
 const MUSE_BLUE: Color = [0, 130, 251, 255];
 const WORK_BLUE: Color = [96, 165, 250, 255];
 const PERSONAL_LAVENDER: Color = [170, 155, 215, 255];
@@ -529,7 +529,7 @@ pub fn provider_color(provider: AgentId) -> Color {
         AgentId::Claude => CLAUDE_ORANGE,
         AgentId::Codex => CODEX_INK,
         AgentId::Cursor => CURSOR_BLUE,
-        AgentId::Antigravity => ANTIGRAVITY_MUTE,
+        AgentId::Antigravity => ANTIGRAVITY_BLUE,
         AgentId::Muse => MUSE_BLUE,
     }
 }

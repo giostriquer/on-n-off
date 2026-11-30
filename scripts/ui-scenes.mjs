@@ -43,19 +43,19 @@ export const SCENES = [
   { name: "limits-sign-in-light", url: "/limits?mock=claudeSignIn", theme: "light", steps: [{ wait: "role=button[name='Claude sign-in ended Aug 23']" }] },
   ...[960, 1024, 1120, 1440].map(width => ({
     name: `limits-sign-in-${width}`, url: "/limits?mock=claudeSignIn", viewport: { width, height: 980 },
-    limitsColumns: 3,
+    limitsColumns: width >= 1280 ? 4 : 2,
     steps: [{ wait: "role=button[name='Claude sign-in ended Aug 23']" }],
   })),
   { name: "limits-desktop-account", url: "/limits?mock=claudeDesktop", steps: [{ hover: "role=button[name='Claude Desktop account']" }, { wait: "role=tooltip" }] },
   { name: "limits-desktop-account-light", url: "/limits?mock=claudeDesktop", theme: "light", steps: [{ wait: "role=button[name='Claude Desktop account']" }] },
   ...[960, 1280, 1440].map(width => ({
     name: `limits-desktop-account-${width}`, url: "/limits?mock=claudeDesktop", viewport: { width, height: 980 },
-    limitsColumns: 3,
+    limitsColumns: width >= 1280 ? 4 : 2,
     steps: [{ wait: "role=button[name='Claude Desktop account']" }],
   })),
   { name: "limits-desktop-resets", url: "/limits?mock=claudeDesktopResets", steps: [{ wait: "role=list[name='Banked resets Claude Desktop last saw'] >> nth=1" }] },
   { name: "limits-desktop-resets-light", url: "/limits?mock=claudeDesktopResets", theme: "light", steps: [{ wait: "role=list[name='Banked resets Claude Desktop last saw'] >> nth=1" }] },
-  { name: "limits-saved-logins-1280", url: "/limits?mock=savedLogins", viewport: { width: 1280, height: 980 }, limitsColumns: 3, steps: [{ wait: "role=region[name='Codex limits · moved@example.com']" }] },
+  { name: "limits-saved-logins-1280", url: "/limits?mock=savedLogins", viewport: { width: 1280, height: 980 }, limitsColumns: 4, steps: [{ wait: "role=region[name='Codex limits · moved@example.com']" }] },
   { name: "limits-saved-logins-menu", url: "/limits?mock=savedLogins", viewport: { width: 1280, height: 980 }, steps: [
     { click: "role=region[name='Codex limits · refused@example.com'] >> role=button[name='More actions for refused@example.com']" },
     { wait: "role=group[name='Actions for refused@example.com']" },
@@ -64,7 +64,7 @@ export const SCENES = [
     name: `limits-muse-login-unread-${theme}`, url: "/limits?mock=museLoginUnread", theme, viewport: { width: 1280, height: 980 },
     steps: [{ wait: "role=region[name='Muse limits · you@example.com'] >> role=button[name='Try again']" }],
   })),
-  { name: "limits-saved-paused-1280", url: "/limits?mock=savedRefreshPaused", viewport: { width: 1280, height: 980 }, limitsColumns: 3, steps: [{ wait: "role=button[name='Usage status: Last known usage'] >> nth=0" }] },
+  { name: "limits-saved-paused-1280", url: "/limits?mock=savedRefreshPaused", viewport: { width: 1280, height: 980 }, limitsColumns: 4, steps: [{ wait: "role=button[name='Usage status: Last known usage'] >> nth=0" }] },
   ...["light", "dark"].map(theme => ({
     name: `usage-muse-${theme}`, url: "/usage?mock=ok", theme, checkMuseChart: true,
     steps: [{ wait: "role=region[name='Usage over time'] >> svg path[stroke] >> nth=0" }],

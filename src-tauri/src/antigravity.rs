@@ -7,17 +7,21 @@ use crate::capabilities::{Capabilities, Change};
 use crate::change::{switch, Checked, Step};
 use crate::cli::{argv, AgentCli};
 use crate::dto::{AdapterError, AgentId, AgentTabDto, PluginDto, SkillDto};
+use crate::hooks::antigravity_hooks;
 use crate::install_source::InstallSource;
 use crate::mcp::{parse_antigravity_json, McpFormat};
 use crate::paths::{
-    antigravity_cli_plugins, antigravity_cli_root, antigravity_cli_skills,
-    antigravity_config_plugins, antigravity_mcp_config, normalize_skill_path, plugin_id_parts,
+    agents_skills_root, antigravity_cli_plugins, antigravity_cli_root, antigravity_cli_skills,
+    antigravity_config_plugins, antigravity_mcp_config, gemini_root, normalize_skill_path,
+    plugin_id_parts,
 };
+use crate::plugin_files::PluginSource;
 use crate::project::{relative, McpSource, PluginFolders, Projects};
 use crate::scanner::{scan_antigravity_skills, scan_plugin_skills, ScannedSkill, SkillFiles};
 use crate::sort::sort_tab;
 
-const ENABLEMENT: [&str; 3] = ["config.json", "plugins.json", "settings.json"];
+const CLI_ENABLEMENT: [&str; 3] = ["config.json", "plugins.json", "settings.json"];
+const CONFIG_ENABLEMENT: [&str; 2] = ["plugins.json", "config.json"];
 
 const SOURCE_CLI: &str = "cli";
 const SOURCE_CONFIG: &str = "config";
@@ -27,12 +31,16 @@ const SOURCE_WORKSPACE: &str = "workspace";
 struct DiscoveredPlugin {
     id: String,
     name: String,
+    folder: String,
+    version: String,
+    default_enabled: bool,
     source: String,
     path: PathBuf,
 }
 
 pub struct AntigravityAdapter {
     gemini: Option<PathBuf>,
+    agents_skills: Option<PathBuf>,
     cli: AgentCli,
 }
 
@@ -40,6 +48,7 @@ impl AntigravityAdapter {
     pub fn new() -> Self {
         Self {
             gemini: crate::paths::gemini_root().ok(),
+            agents_skills: agents_skills_root().ok(),
             cli: AgentCli::new(AgentId::Antigravity.binary_name()),
         }
     }
@@ -53,7 +62,21 @@ impl AntigravityAdapter {
     pub fn at_with_cli(gemini: PathBuf, cli: AgentCli) -> Self {
         Self {
             gemini: Some(gemini),
+            agents_skills: None,
             cli,
+        }
+    }
+
+    #[cfg(test)]
+    pub fn with_agents_skills(mut self, agents_skills: PathBuf) -> Self {
+        self.agents_skills = Some(agents_skills);
+        self
+    }
+
+    fn gemini_dir(&self) -> Result<PathBuf, AdapterError> {
+        match &self.gemini {
+            Some(gemini) => Ok(gemini.clone()),
+            None => gemini_root(),
         }
     }
 
@@ -62,6 +85,10 @@ impl AntigravityAdapter {
             Some(gemini) => Ok(gemini.join("antigravity-cli")),
             None => antigravity_cli_root(),
         }
+    }
+
+    fn config_root(&self) -> Result<PathBuf, AdapterError> {
+        Ok(self.gemini_dir()?.join("config"))
     }
 
     fn config_plugins_dir(&self) -> Result<PathBuf, AdapterError> {
@@ -92,9 +119,38 @@ impl AntigravityAdapter {
         }
     }
 
+    fn user_skill_dirs(&self) -> Vec<PathBuf> {
+        let mut dirs = Vec::new();
+        if let Ok(primary) = self.skills_dir() {
+            dirs.push(primary);
+        }
+        if let Ok(gemini) = self.gemini_dir() {
+            dirs.push(gemini.join("config").join("skills"));
+            dirs.push(gemini.join("skills"));
+        }
+        if let Some(shared) = &self.agents_skills {
+            if !shared.as_os_str().is_empty() && !dirs.contains(shared) {
+                dirs.push(shared.clone());
+            }
+        } else if self.gemini.is_none() {
+            if let Ok(shared) = agents_skills_root() {
+                if !dirs.contains(&shared) {
+                    dirs.push(shared);
+                }
+            }
+        }
+        dirs
+    }
+
     fn enablement_files(&self) -> Result<Vec<PathBuf>, AdapterError> {
-        let root = self.cli_root()?;
-        Ok(ENABLEMENT.iter().map(|name| root.join(name)).collect())
+        let cli_root = self.cli_root()?;
+        let config_root = self.config_root()?;
+        let mut files: Vec<PathBuf> = CLI_ENABLEMENT
+            .iter()
+            .map(|name| cli_root.join(name))
+            .collect();
+        files.extend(CONFIG_ENABLEMENT.iter().map(|name| config_root.join(name)));
+        Ok(files)
     }
 
     fn enablement(&self) -> HashMap<String, bool> {
@@ -151,9 +207,9 @@ impl AgentAdapter for AntigravityAdapter {
             install: Change::cli("agy plugin install"),
             refused_sources: BTreeMap::new(),
             uninstall: Change::cli("agy plugin uninstall"),
-            uninstall_from: Some(vec![SOURCE_CLI.to_string()]),
+            uninstall_from: Some(vec![SOURCE_CLI.to_string(), SOURCE_CONFIG.to_string()]),
             update: Change::not_implemented("update"),
-            reads_hooks: false,
+            reads_hooks: true,
         }
     }
 
@@ -191,35 +247,53 @@ impl AgentAdapter for AntigravityAdapter {
         let enablement = self.enablement();
         let mut plugins = Vec::new();
         let mut plugin_skill_ids = HashSet::new();
+        let mut enabled_plugins = Vec::new();
 
         for discovered in self.discover_plugins()? {
             let enabled = enablement
-                .get(&discovered.name)
+                .get(&discovered.folder)
+                .or_else(|| enablement.get(&discovered.name))
                 .or_else(|| enablement.get(&discovered.id))
                 .copied()
-                .unwrap_or(true);
+                .unwrap_or(discovered.default_enabled);
+            if enabled {
+                enabled_plugins.push(PluginSource {
+                    id: discovered.id.clone(),
+                    name: discovered.name.clone(),
+                    root: discovered.path.clone(),
+                });
+            }
             let plugin = plugin_row(discovered, enabled);
             plugin_skill_ids.extend(plugin.skills.iter().map(|skill| skill.id.clone()));
             plugins.push(plugin);
         }
 
         let mut user_skills = Vec::new();
-        let mut seen = HashSet::new();
-        if let Ok(dir) = self.skills_dir() {
+        let mut seen_ids = HashSet::new();
+        let mut seen_names = HashSet::new();
+        for dir in self.user_skill_dirs() {
             for skill in scan_antigravity_skills(&dir) {
                 let skill = antigravity_skill(None, skill);
-                if plugin_skill_ids.contains(&skill.id) || !seen.insert(skill.id.clone()) {
+                if plugin_skill_ids.contains(&skill.id)
+                    || !seen_ids.insert(skill.id.clone())
+                    || !seen_names.insert(skill.name.to_ascii_lowercase())
+                {
                     continue;
                 }
                 user_skills.push(skill);
             }
         }
 
+        let hooks = self
+            .gemini_dir()
+            .map(|gemini| antigravity_hooks(&gemini, &enabled_plugins))
+            .unwrap_or_default();
+
         let mut tab = AgentTabDto {
             plugins,
             user_skills,
             mcp_servers: self.mcp_servers(),
-            hooks: Vec::new(),
+            hooks,
         };
         sort_tab(&mut tab);
         Ok(tab)
@@ -286,11 +360,11 @@ fn plugin_row(discovered: DiscoveredPlugin, enabled: bool) -> PluginDto {
         .map(|skill| antigravity_skill(Some(&discovered.id), skill))
         .collect();
     PluginDto {
-        togglable: discovered.source == SOURCE_CLI,
+        togglable: discovered.source == SOURCE_CLI || discovered.source == SOURCE_CONFIG,
         source: discovered.source,
         id: discovered.id,
         name: discovered.name,
-        version: String::new(),
+        version: discovered.version,
         upstream: String::new(),
         out_of_sync: false,
         enabled,
@@ -317,10 +391,14 @@ fn scan_plugin_dirs(parent: &Path, source: &str) -> Vec<DiscoveredPlugin> {
             .and_then(|name| name.to_str())
             .unwrap_or("plugin")
             .to_string();
-        let name = read_plugin_name(&marker).unwrap_or_else(|| folder.clone());
+        let manifest = read_plugin_manifest(&marker);
+        let name = manifest.name.unwrap_or_else(|| folder.clone());
         out.push(DiscoveredPlugin {
             id: format!("{name}@{source}"),
             name,
+            folder,
+            version: manifest.version,
+            default_enabled: !manifest.disabled,
             source: source.to_string(),
             path,
         });
@@ -328,15 +406,36 @@ fn scan_plugin_dirs(parent: &Path, source: &str) -> Vec<DiscoveredPlugin> {
     out
 }
 
-fn read_plugin_name(plugin_json: &Path) -> Option<String> {
-    let text = fs::read_to_string(plugin_json).ok()?;
-    let value: serde_json::Value = serde_json::from_str(&text).ok()?;
-    value
-        .get("name")
-        .and_then(|value| value.as_str())
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(str::to_string)
+#[derive(Default)]
+struct PluginManifest {
+    name: Option<String>,
+    version: String,
+    disabled: bool,
+}
+
+fn read_plugin_manifest(plugin_json: &Path) -> PluginManifest {
+    let Ok(text) = fs::read_to_string(plugin_json) else {
+        return PluginManifest::default();
+    };
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(&text) else {
+        return PluginManifest::default();
+    };
+    let field = |key: &str| {
+        value
+            .get(key)
+            .and_then(|value| value.as_str())
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_string)
+    };
+    PluginManifest {
+        name: field("name"),
+        version: field("version").unwrap_or_default(),
+        disabled: value
+            .get("disabled")
+            .and_then(|value| value.as_bool())
+            .unwrap_or(false),
+    }
 }
 
 fn merge_enablement(map: &mut HashMap<String, bool>, text: &str) {

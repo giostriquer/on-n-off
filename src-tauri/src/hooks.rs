@@ -9,6 +9,7 @@ use crate::plugin_files::{plugin_file, read_json, PluginSource};
 const CLAUDE_SETTINGS: &str = "settings.json";
 const CODEX_HOOKS: &str = "hooks.json";
 const CODEX_CONFIG: &str = "config.toml";
+const ANTIGRAVITY_HOOKS: &str = "hooks.json";
 const STATE: &str = "state";
 const INLINE: &str = "plugin.json#hooks[0]";
 
@@ -47,6 +48,88 @@ pub fn codex_hooks(root: &Path, plugins: &[PluginSource]) -> Vec<HookDto> {
     }
     apply_codex_state(&mut hooks, &config);
     hooks
+}
+
+pub fn antigravity_hooks(gemini_root: &Path, plugins: &[PluginSource]) -> Vec<HookDto> {
+    let mut hooks = Vec::new();
+    for (dir, label) in [
+        (gemini_root.join("config"), "config/hooks.json"),
+        (
+            gemini_root.join("antigravity-cli"),
+            "antigravity-cli/hooks.json",
+        ),
+    ] {
+        hooks.extend(antigravity_hooks_file(
+            &read_text(&dir.join(ANTIGRAVITY_HOOKS)),
+            None,
+            label,
+            label,
+            "",
+        ));
+    }
+    for plugin in plugins {
+        let path = plugin.root.join(ANTIGRAVITY_HOOKS);
+        let plugin_description = read_json(&plugin.root.join("plugin.json"))
+            .as_ref()
+            .map(description_of)
+            .unwrap_or_default();
+        hooks.extend(antigravity_hooks_file(
+            &read_text(&path),
+            Some(plugin.id.as_str()),
+            ANTIGRAVITY_HOOKS,
+            &plugin.name,
+            &plugin_description,
+        ));
+    }
+    hooks
+}
+
+fn antigravity_hooks_file(
+    text: &str,
+    plugin_id: Option<&str>,
+    file_key: &str,
+    source_label: &str,
+    fallback_description: &str,
+) -> Vec<HookDto> {
+    let Ok(value) = serde_json::from_str::<Value>(text) else {
+        return Vec::new();
+    };
+    let Some(map) = value.as_object() else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for (hook_name, entry) in map {
+        let Some(spec) = entry.as_object() else {
+            continue;
+        };
+        let enabled = spec.get("enabled").and_then(Value::as_bool).unwrap_or(true);
+        let own = description_of(entry);
+        let description = if !own.is_empty() {
+            own
+        } else if !fallback_description.is_empty() {
+            fallback_description.to_string()
+        } else {
+            hook_name.clone()
+        };
+        let events: Map<String, Value> = spec
+            .iter()
+            .filter(|(key, val)| {
+                !matches!(key.as_str(), "enabled" | "description") && val.is_array()
+            })
+            .map(|(key, val)| (key.clone(), val.clone()))
+            .collect();
+        let origin = Origin {
+            plugin_id: plugin_id.map(str::to_string),
+            key: format!("{file_key}#{hook_name}"),
+            label: source_label.to_string(),
+            description,
+        };
+        for mut hook in rows(&origin, &events) {
+            hook.enabled = enabled;
+            out.push(hook);
+        }
+    }
+    out
 }
 
 fn read_text(path: &Path) -> String {

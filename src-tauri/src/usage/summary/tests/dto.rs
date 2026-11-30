@@ -240,6 +240,16 @@ fn expected(cache_hit: bool) -> Value {
                 "resolvedPath": "~/.codex/sessions"
             },
             {
+                "provider": "antigravity",
+                "status": "missing",
+                "scannedFiles": 0,
+                "skippedFiles": 0,
+                "malformedRecords": 0,
+                "distinctSessions": 0,
+                "message": "No transcript directory on this environment.",
+                "resolvedPath": "~/.gemini/antigravity-cli/brain"
+            },
+            {
                 "provider": "muse",
                 "status": "missing",
                 "scannedFiles": 0,

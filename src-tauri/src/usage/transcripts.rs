@@ -1,4 +1,5 @@
 use crate::timestamp::TimestampExt;
+mod antigravity;
 mod claude;
 mod codex;
 mod muse;
@@ -13,7 +14,7 @@ use serde_json::Value;
 
 use crate::provider_catalogue::UsageProvider;
 
-pub const USAGE_TRANSCRIPT_PARSER_VERSION: u32 = 3;
+pub const USAGE_TRANSCRIPT_PARSER_VERSION: u32 = 4;
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct TokenTotals {
@@ -71,9 +72,13 @@ type CopyKeys = Box<dyn FnMut(&UsageRecord) -> Option<String>>;
 trait Format {
     fn dirs(&self, home: &Path) -> TranscriptDirs;
 
+    fn accepts_file(&self, name: &str) -> bool {
+        is_transcript_name(name)
+    }
+
     fn markers(&self) -> &'static [&'static str];
 
-    fn line_reader(&self) -> LineReader;
+    fn line_reader(&self, path: &Path) -> LineReader;
 
     fn copy_keys(&self) -> CopyKeys;
 }
@@ -82,6 +87,7 @@ fn format_of(provider: UsageProvider) -> &'static dyn Format {
     match provider {
         UsageProvider::Claude => &claude::Claude,
         UsageProvider::Codex => &codex::Codex,
+        UsageProvider::Antigravity => &antigravity::Antigravity,
         UsageProvider::Muse => &muse::Muse,
     }
 }
@@ -124,16 +130,41 @@ pub struct TranscriptInventory {
     pub complete: bool,
 }
 
+#[cfg(test)]
 pub fn inventory_transcript_files(root: &Path, since_ms: i64) -> TranscriptInventory {
     let mut found = Vec::new();
-    let complete = walk(root, since_ms, &mut found);
+    let complete = walk(root, since_ms, &is_transcript_name, &mut found);
     TranscriptInventory {
         files: found,
         complete,
     }
 }
 
-fn walk(dir: &Path, since_ms: i64, found: &mut Vec<TranscriptFile>) -> bool {
+pub fn inventory_transcript_files_for(
+    provider: UsageProvider,
+    root: &Path,
+    since_ms: i64,
+) -> TranscriptInventory {
+    let format = format_of(provider);
+    let mut found = Vec::new();
+    let complete = walk(
+        root,
+        since_ms,
+        &|name| format.accepts_file(name),
+        &mut found,
+    );
+    TranscriptInventory {
+        files: found,
+        complete,
+    }
+}
+
+fn walk(
+    dir: &Path,
+    since_ms: i64,
+    accepts: &dyn Fn(&str) -> bool,
+    found: &mut Vec<TranscriptFile>,
+) -> bool {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return false;
     };
@@ -149,13 +180,13 @@ fn walk(dir: &Path, since_ms: i64, found: &mut Vec<TranscriptFile>) -> bool {
             continue;
         };
         if file_type.is_dir() {
-            complete &= walk(&path, since_ms, found);
+            complete &= walk(&path, since_ms, accepts, found);
             continue;
         }
         let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
             continue;
         };
-        if !is_transcript_name(name) {
+        if !accepts(name) {
             continue;
         }
         let Ok(meta) = entry.metadata() else {
@@ -185,7 +216,7 @@ fn is_transcript_name(name: &str) -> bool {
 
 pub fn read_transcript(path: &Path, provider: UsageProvider) -> Option<Vec<UsageRecord>> {
     let file = File::open(path).ok()?;
-    let records = records_of(BufReader::new(file).lines(), format_of(provider))?;
+    let records = records_of(BufReader::new(file).lines(), format_of(provider), path)?;
     Some(
         richest_copies([(provider, records.as_slice())])
             .into_iter()
@@ -197,8 +228,9 @@ pub fn read_transcript(path: &Path, provider: UsageProvider) -> Option<Vec<Usage
 fn records_of(
     lines: impl Iterator<Item = io::Result<String>>,
     format: &dyn Format,
+    path: &Path,
 ) -> Option<Vec<UsageRecord>> {
-    let mut record_of = format.line_reader();
+    let mut record_of = format.line_reader(path);
     let mut records = Vec::new();
     for line in lines {
         let line = line.ok()?;

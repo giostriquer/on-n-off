@@ -162,7 +162,7 @@ pub(super) fn drop_hidden(windows: &mut Vec<LimitWindowDto>) {
 fn hidden(id: &str, scope: &Scope) -> bool {
     let hidden_name = match scope {
         Scope::Model(name) => HIDDEN_NAMES.contains(&name.trim().to_lowercase().as_str()),
-        Scope::AllModels => false,
+        Scope::AllModels | Scope::Primary(_) => false,
     };
     hidden_name
         || id.strip_prefix("extra:").is_some_and(|bucket| {

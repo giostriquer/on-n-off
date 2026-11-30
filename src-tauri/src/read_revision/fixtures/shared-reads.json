@@ -10,6 +10,9 @@
     "limits:codex": {
       "source": "limits:codex"
     },
+    "limits:antigravity": {
+      "source": "limits:antigravity"
+    },
     "limits:muse": {
       "source": "limits:muse"
     },

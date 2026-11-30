@@ -477,6 +477,7 @@ describe("each provider's card features", () => {
   const EXPECTED: Record<LimitsProvider, Features> = {
     claude: { term: false, paidOffer: false },
     codex: { term: true, paidOffer: true },
+    antigravity: { term: false, paidOffer: false },
     muse: { term: false, paidOffer: false },
   };
 

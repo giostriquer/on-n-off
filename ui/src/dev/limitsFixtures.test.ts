@@ -14,7 +14,8 @@ describe("limitsScenario", () => {
     expect(ids(claude)).toEqual(["claude-1", "claude-2"]);
     expect(claude[1].windows.map(window => window.kind)).toEqual(["session", "model"]);
     expect(ids(scenario.readLimits("codex"))).toEqual(["codex-1", "codex-2"]);
-    expect(scenario.readLimits("antigravity")).toEqual([]);
+    expect(ids(scenario.readLimits("antigravity"))).toEqual(["default"]);
+    expect(scenario.readLimits("cursor")).toEqual([]);
   });
 
   it("answers a scenario's saved accounts for one provider, and the usual ones for the other", () => {

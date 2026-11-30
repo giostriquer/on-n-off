@@ -57,8 +57,8 @@ fn the_pull_request_cell_is_on_by_default_with_only_the_users_own_list() {
     assert_eq!(defaults.pull_requests.lists, [GithubList::Mine]);
     assert_eq!(
         frame::cell_count(&defaults),
-        4,
-        "three providers plus the cell"
+        5,
+        "four providers plus the cell"
     );
     let legacy: NotchSettings =
         serde_json::from_str(r#"{"enabled":true,"displayId":"main","edge":"right"}"#).unwrap();

@@ -182,6 +182,7 @@ impl Cache {
 
 static CLAUDE_CACHE: Cache = Cache::new(AgentId::Claude, Source::LimitsClaude);
 static CODEX_CACHE: Cache = Cache::new(AgentId::Codex, Source::LimitsCodex);
+static ANTIGRAVITY_CACHE: Cache = Cache::new(AgentId::Antigravity, Source::LimitsAntigravity);
 static MUSE_CACHE: Cache = Cache::new(AgentId::Muse, Source::LimitsMuse);
 pub(crate) static POLL_SECONDS: AtomicU64 = AtomicU64::new(0);
 
@@ -515,8 +516,9 @@ fn cache_for(agent: AgentId) -> Option<&'static Cache> {
     match agent {
         AgentId::Claude => Some(&CLAUDE_CACHE),
         AgentId::Codex => Some(&CODEX_CACHE),
+        AgentId::Antigravity => Some(&ANTIGRAVITY_CACHE),
         AgentId::Muse => Some(&MUSE_CACHE),
-        AgentId::Antigravity | AgentId::Cursor => None,
+        AgentId::Cursor => None,
     }
 }
 

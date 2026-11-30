@@ -72,7 +72,7 @@ describe("what each adapter declares it can change", () => {
     expect(canUninstallPlugin(claude, plugin("workshop"))).toBe(true);
     expect(canUninstallPlugin(agentInfo("claude", "missing"), plugin("workshop"))).toBe(false);
     expect(canUninstallPlugin(antigravity, plugin("cli"))).toBe(true);
-    expect(canUninstallPlugin(antigravity, plugin("config"))).toBe(false);
+    expect(canUninstallPlugin(antigravity, plugin("config"))).toBe(true);
     expect(canUninstallPlugin(antigravity, plugin("workspace", "project:ws@workspace"))).toBe(false);
     expect(canUninstallPlugin(claude, plugin("webapp", "project:acme@webapp"))).toBe(false);
     expect(canUninstallPlugin(agentInfo("cursor"), plugin("local"))).toBe(false);

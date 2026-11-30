@@ -40,7 +40,7 @@ describe("providers", () => {
   it.each([
     ["claude", "#d97757", "#d97757", "#d9773a", "#d97757"],
     ["codex", "var(--silkscreen)", "var(--silkscreen)", "#2a2a2a", "#ececec"],
-    ["antigravity", "var(--mute)", "#3186ff", "#6c727c", "#8c939d"],
+    ["antigravity", "#3186ff", "#3186ff", "#256fe0", "#3186ff"],
     ["cursor", "#7aa2ff", "var(--silkscreen)", "#3b6dff", "#7aa2ff"],
     ["muse", "#0082fb", "#0082fb", "#0082fb", "#0082fb"],
   ] as const)("paints %s's bars, icon and chart bands in light and dark", (id, bar, icon, light, dark) => {

@@ -10,7 +10,7 @@ use crate::provider_catalogue::UsageProvider;
 use crate::usage::cache_io::atomic_write;
 use crate::usage::files::history::Watermark;
 use crate::usage::transcripts::{
-    inventory_transcript_files, read_transcript, TranscriptFile, UsageRecord,
+    inventory_transcript_files_for, read_transcript, TranscriptFile, UsageRecord,
     USAGE_TRANSCRIPT_PARSER_VERSION,
 };
 use crate::usage::window::Span;
@@ -277,7 +277,7 @@ struct RootInventory {
 fn inventory_root(root: &SourceRoot) -> RootInventory {
     match std::fs::metadata(&root.path) {
         Ok(metadata) if metadata.is_dir() => {
-            let inventory = inventory_transcript_files(&root.path, i64::MIN);
+            let inventory = inventory_transcript_files_for(root.provider, &root.path, i64::MIN);
             RootInventory {
                 files: inventory.files,
                 present: true,

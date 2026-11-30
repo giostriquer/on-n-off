@@ -2664,7 +2664,7 @@ dependencies = [
 
 [[package]]
 name = "on-n-off"
-version = "0.40.5"
+version = "0.41.0"
 dependencies = [
  "base64 0.23.1",
  "block2",

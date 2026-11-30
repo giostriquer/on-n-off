@@ -63,8 +63,13 @@ fn the_catalogue_holds_one_row_per_provider_in_tab_order() {
                     display_name: "Antigravity",
                     binary: "agy",
                     binary_aliases: &[],
-                    limits: None,
-                    usage: None,
+                    limits: Some(LimitsFacts {
+                        client: "Antigravity CLI",
+                        vendor: "Google",
+                        on_load: &[OnLoad::MarkFirstMessageSessions],
+                        ..LimitsFacts::NONE
+                    }),
+                    usage: Some(UsageProvider::Antigravity),
                     saved_accounts: false,
                 },
             ),

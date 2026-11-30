@@ -507,7 +507,7 @@ fn every_provider_checks_backs_up_and_answers_through_one_change_path() {
             Antigravity,
             scoped,
             fixed(Request::plugin("beta@config", false)),
-            &refused("plugin is not togglable: beta@config"),
+            &Made,
         );
         check(Antigravity, scoped, named_skill("solo", scoped), &Declared);
         check(
@@ -532,7 +532,7 @@ fn every_provider_checks_backs_up_and_answers_through_one_change_path() {
             Antigravity,
             scoped,
             fixed(Request::uninstall("beta@config")),
-            &refused("plugin cannot be uninstalled here: beta@config"),
+            &Made,
         );
         check(
             Antigravity,

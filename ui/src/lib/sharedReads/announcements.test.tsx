@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
 import { act, render, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import type { LimitsProvider } from "$lib/providers";
 import type { SharedReadChanged, SharedReadSource } from "$lib/types";
 import { accountListQuery, accountPreferenceQuery, codexSubscriptionQuery } from "./accounts";
 import { connectSharedReads, SharedReads } from "./announcements";
@@ -67,7 +68,7 @@ function windowWith(client: QueryClient) {
   );
 }
 
-function useLimitsSurface(provider: "claude" | "codex" | "muse") {
+function useLimitsSurface(provider: LimitsProvider) {
   const client = useQueryClient();
   useQuery(limitsQuery(provider, 5));
   return () => refreshLimits(client);
@@ -89,17 +90,22 @@ function useAccountsSurface() {
 const SURFACES: Record<SharedReadSource, { show: () => (() => unknown) | void; answer: Reads; forced?: Reads }> = {
   "limits:claude": {
     show: () => useLimitsSurface("claude"),
-    forced: { readLimits: [["claude", true], ["codex", true], ["muse", true]] },
+    forced: { readLimits: [["claude", true], ["codex", true], ["antigravity", true], ["muse", true]] },
     answer: { readLimits: [["claude", false]] },
   },
   "limits:codex": {
     show: () => useLimitsSurface("codex"),
-    forced: { readLimits: [["claude", true], ["codex", true], ["muse", true]] },
+    forced: { readLimits: [["claude", true], ["codex", true], ["antigravity", true], ["muse", true]] },
     answer: { readLimits: [["codex", false]] },
+  },
+  "limits:antigravity": {
+    show: () => useLimitsSurface("antigravity"),
+    forced: { readLimits: [["claude", true], ["codex", true], ["antigravity", true], ["muse", true]] },
+    answer: { readLimits: [["antigravity", false]] },
   },
   "limits:muse": {
     show: () => useLimitsSurface("muse"),
-    forced: { readLimits: [["claude", true], ["codex", true], ["muse", true]] },
+    forced: { readLimits: [["claude", true], ["codex", true], ["antigravity", true], ["muse", true]] },
     answer: { readLimits: [["muse", false]] },
   },
   "github:prs": {

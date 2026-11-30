@@ -34,7 +34,7 @@ function deferred<T>() {
 let columns: Record<LimitsProvider, ProviderLimits[]>;
 
 function answer(claude: ProviderLimits[], codex: ProviderLimits[]) {
-  columns = { claude, codex, muse: [] };
+  columns = { claude, codex, antigravity: [], muse: [] };
 }
 
 function changed(provider: LimitsProvider, edit: (entries: ProviderLimits[]) => ProviderLimits[]) {

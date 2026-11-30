@@ -25,7 +25,7 @@ impl Format for Codex {
         &["\"token_count\"", "\"turn_context\"", "\"session_meta\""]
     }
 
-    fn line_reader(&self) -> LineReader {
+    fn line_reader(&self, _path: &Path) -> LineReader {
         let mut state = ScanState::default();
         Box::new(move |line| parse_line(line, &mut state))
     }

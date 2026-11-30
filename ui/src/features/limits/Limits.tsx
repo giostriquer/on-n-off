@@ -58,7 +58,7 @@ function LimitsContent({ pollMinutes }: { pollMinutes: LimitsPollMinutes }) {
         <AddAccount buttonRef={node => { addAccount.current = node; }} />
       </header>
 
-      <div className="grid grid-flow-col auto-cols-fr items-start gap-3">
+      <div className="grid grid-cols-2 items-start gap-3 xl:grid-cols-4">
         {providers.map(({ provider, query }) => (
           <div key={provider} className="flex flex-col gap-3">
             {hasSavedAccounts(provider) ? <AccountManager provider={provider}>
