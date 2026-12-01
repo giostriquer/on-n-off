@@ -60,12 +60,12 @@ fn sample_usage_payload() -> Value {
 }
 
 #[test]
-fn parses_gemini_primary_and_third_party_model_groups() {
+fn parses_only_gemini_model_group_and_skips_third_party_groups() {
     let windows: Vec<LimitWindowDto> = parse_usage(&sample_usage_payload())
         .into_iter()
         .map(QuotaWindow::into_dto)
         .collect();
-    assert_eq!(windows.len(), 4);
+    assert_eq!(windows.len(), 2);
 
     assert_eq!(windows[0].id, "gemini-weekly");
     assert_eq!(windows[0].kind, LimitWindowKind::Weekly);
@@ -86,20 +86,6 @@ fn parses_gemini_primary_and_third_party_model_groups() {
         Some("2026-11-30T01:18:04.000Z")
     );
     assert!(!windows[1].starts_on_first_message);
-
-    assert_eq!(windows[2].id, "3p-weekly");
-    assert_eq!(windows[2].kind, LimitWindowKind::Model);
-    assert_eq!(windows[2].label, "Weekly · Claude & GPT");
-    assert_eq!(windows[2].used_percent, 0.0);
-    assert_eq!(windows[2].resets_at, None);
-    assert!(windows[2].starts_on_first_message);
-
-    assert_eq!(windows[3].id, "3p-5h");
-    assert_eq!(windows[3].kind, LimitWindowKind::Model);
-    assert_eq!(windows[3].label, "5 hour · Claude & GPT");
-    assert_eq!(windows[3].used_percent, 0.0);
-    assert_eq!(windows[3].resets_at, None);
-    assert!(windows[3].starts_on_first_message);
 }
 
 #[test]
@@ -168,7 +154,7 @@ fn reads_usage_from_cli_stub() {
         parsed.account.as_ref().map(|account| account.id.as_str()),
         Some(DEFAULT_ACCOUNT)
     );
-    assert_eq!(parsed.reading.windows.len(), 4);
+    assert_eq!(parsed.reading.windows.len(), 2);
     assert_eq!(parsed.reading.credits, None);
     let _ = fs::remove_dir_all(&dir);
 }

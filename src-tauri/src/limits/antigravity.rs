@@ -195,16 +195,14 @@ pub(super) fn parse_usage(payload: &Value) -> Vec<QuotaWindow> {
     else {
         return Vec::new();
     };
-    let primary_index = groups.iter().position(is_primary_group).unwrap_or(0);
     let mut windows = Vec::new();
-    for (index, group) in groups.iter().enumerate() {
+    for group in groups.iter().filter(|group| is_gemini_group(group)) {
         let group_label = group_display_name(optional_string(group.get("name")).as_deref());
-        let is_primary = index == primary_index;
         let Some(buckets) = group.get("buckets").and_then(Value::as_array) else {
             continue;
         };
         for bucket in buckets {
-            if let Some(window) = parse_bucket(bucket, group_label.as_deref(), is_primary) {
+            if let Some(window) = parse_bucket(bucket, group_label.as_deref()) {
                 windows.push(window);
             }
         }
@@ -212,7 +210,7 @@ pub(super) fn parse_usage(payload: &Value) -> Vec<QuotaWindow> {
     windows
 }
 
-fn is_primary_group(group: &Value) -> bool {
+fn is_gemini_group(group: &Value) -> bool {
     if optional_string(group.get("name"))
         .is_some_and(|name| name.to_ascii_lowercase().starts_with("gemini"))
     {
@@ -250,11 +248,7 @@ fn strip_models_suffix(text: &str) -> &str {
     text
 }
 
-fn parse_bucket(
-    bucket: &Value,
-    group_label: Option<&str>,
-    is_primary: bool,
-) -> Option<QuotaWindow> {
+fn parse_bucket(bucket: &Value, group_label: Option<&str>) -> Option<QuotaWindow> {
     let remaining = bucket
         .get("remaining_fraction")
         .and_then(Value::as_f64)
@@ -266,11 +260,9 @@ fn parse_bucket(
     let reset = optional_string(bucket.get("reset_time"))
         .and_then(|text| ResetInstant::parse(&text))
         .filter(|instant| instant.at().as_second() > 0);
-    let scope = match (is_primary, group_label) {
-        (true, Some(name)) => Scope::Primary(name.to_string()),
-        (true, None) => Scope::AllModels,
-        (false, Some(name)) => Scope::Model(name.to_string()),
-        (false, None) => Scope::Model(id.clone()),
+    let scope = match group_label {
+        Some(name) => Scope::Primary(name.to_string()),
+        None => Scope::AllModels,
     };
     Some(QuotaWindow {
         id,

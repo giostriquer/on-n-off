@@ -91,8 +91,6 @@ const ANTIGRAVITY: ReadCard[] = [
     windows: [
       { id: "gemini-weekly", label: "Weekly · Gemini", kind: "weekly", usedPercent: 18, resetsAt: at(6 * 24 * 60 + 20 * 60), windowSeconds: 604_800, observedAt: OBSERVED },
       { id: "gemini-5h", label: "5 hour · Gemini", kind: "session", usedPercent: 35, resetsAt: at(4 * 60 + 20), windowSeconds: 18_000, observedAt: OBSERVED },
-      { id: "3p-weekly", label: "Weekly · Claude & GPT", kind: "model", usedPercent: 0, resetsAt: null, windowSeconds: 604_800, observedAt: OBSERVED, startsOnFirstMessage: true },
-      { id: "3p-5h", label: "5 hour · Claude & GPT", kind: "model", usedPercent: 0, resetsAt: null, windowSeconds: 18_000, observedAt: OBSERVED, startsOnFirstMessage: true },
     ],
   },
 ];
