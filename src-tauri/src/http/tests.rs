@@ -404,3 +404,19 @@ fn post_grant_reports_an_unreadable_success_as_a_parse_failure() {
     ));
     request.join().unwrap();
 }
+
+#[test]
+fn a_request_nobody_answers_in_time_is_timed_out_apart_from_a_network_failure() {
+    let (listener, url) = never_asked();
+
+    assert_eq!(
+        get_text(&url, Duration::from_millis(50)),
+        Err(HttpError::TimedOut)
+    );
+    assert_eq!(HttpError::TimedOut.to_string(), "network error: timed out");
+    assert!(matches!(
+        get_text(&refused_url(), Duration::from_millis(50)),
+        Err(HttpError::Network(_))
+    ));
+    drop(listener);
+}

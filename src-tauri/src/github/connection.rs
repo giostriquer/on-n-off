@@ -17,6 +17,7 @@ const RATE_LIMIT_FALLBACK_SECS: i64 = 60;
 pub(super) struct Failure {
     pub(super) status: GithubStatus,
     pub(super) hint: String,
+    pub(super) unanswered: bool,
 }
 
 impl Failure {
@@ -24,6 +25,7 @@ impl Failure {
         Self {
             status,
             hint: hint.into(),
+            unanswered: false,
         }
     }
 }
@@ -31,6 +33,7 @@ impl Failure {
 pub(super) trait Github {
     fn reads_paused(&self) -> Option<Failure>;
     fn graphql(&self, body: &Value) -> Result<Value, Failure>;
+    fn graphql_each(&self, bodies: &[Value]) -> Vec<Result<Value, Failure>>;
     fn events(&self, viewer: &str, page: u32) -> Result<Value, Failure>;
 }
 
@@ -110,6 +113,23 @@ impl Github for HttpGithub<'_> {
         Ok(reply)
     }
 
+    fn graphql_each(&self, bodies: &[Value]) -> Vec<Result<Value, Failure>> {
+        std::thread::scope(|scope| {
+            let asked: Vec<_> = bodies
+                .iter()
+                .map(|body| scope.spawn(move || self.graphql(body)))
+                .collect();
+            asked
+                .into_iter()
+                .map(|answer| {
+                    answer
+                        .join()
+                        .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+                })
+                .collect()
+        })
+    }
+
     fn events(&self, viewer: &str, page: u32) -> Result<Value, Failure> {
         let url = format!(
             "{}/{viewer}/events?per_page={EVENTS_PER_PAGE}&page={page}",
@@ -176,10 +196,11 @@ impl HttpGithub<'_> {
             HttpError::RateLimited(reset) => {
                 rate_limited(budget, self.limited_until(*reset), self.now_secs)
             }
-            other => Failure::new(
-                GithubStatus::Network,
-                format!("Could not reach GitHub ({other})."),
-            ),
+            other => Failure {
+                status: GithubStatus::Network,
+                hint: format!("Could not reach GitHub ({other})."),
+                unanswered: matches!(other, HttpError::TimedOut | HttpError::Status(500..)),
+            },
         }
     }
 

@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 const NOW: i64 = 1_787_000_000;
 
 mod merge_refresh;
+mod split_search;
 
 fn settings(scopes: &[&str], poll_seconds: u16) -> AppSettings {
     AppSettings {

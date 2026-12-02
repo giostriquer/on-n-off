@@ -1,7 +1,7 @@
 use super::*;
 use crate::cli_stub::CliStub;
 use crate::github::fixtures::{authorization, gh, gh_runs};
-use crate::http::{head_header, refused_url, serve_sequence};
+use crate::http::{head_header, refused_url, serve_rounds, serve_sequence};
 use crate::paths::scratch_dir;
 use crate::timestamp::TimestampExt;
 use jiff::Timestamp;
@@ -512,5 +512,109 @@ fn an_events_read_re_reads_a_rejected_token_once_and_forgets_one_rejected_twice(
         memo.token.lookup(|| Err(TokenError::NotLoggedIn)),
         Err(TokenError::NotLoggedIn),
         "the rejected token is not kept"
+    );
+}
+
+#[test]
+fn a_timeout_or_a_server_error_is_a_request_github_did_not_answer() {
+    let memo = HttpMemo::new();
+    let cli = gh(&scratch_dir("gh-connection-unanswered"), "gho_t");
+
+    for (status_line, unanswered) in [
+        ("500 Internal Server Error", true),
+        ("502 Bad Gateway", true),
+        ("504 Gateway Timeout", true),
+        ("499 Client Closed Request", false),
+        ("404 Not Found", false),
+    ] {
+        let code = &status_line[..3];
+        assert_eq!(
+            ask(&memo, &cli, NOW, (status_line, &[], "<html>")),
+            Err(Failure {
+                unanswered,
+                ..Failure::new(
+                    GithubStatus::Network,
+                    format!("Could not reach GitHub (HTTP {code}).")
+                )
+            }),
+            "{status_line}"
+        );
+    }
+
+    let refused = refused_url();
+    let connection = github(&memo, &cli, &refused, NOW);
+    assert_eq!(
+        connection.failure(Budget::Graphql, &HttpError::TimedOut),
+        Failure {
+            unanswered: true,
+            ..Failure::new(
+                GithubStatus::Network,
+                "Could not reach GitHub (network error: timed out)."
+            )
+        }
+    );
+    assert!(!connection.graphql(&json!({})).unwrap_err().unanswered);
+    assert!(
+        !ask(&memo, &cli, NOW, ("200 OK", &[], "<html>"))
+            .unwrap_err()
+            .unanswered
+    );
+    assert!(
+        !ask(&memo, &cli, NOW, ("429 Too Many Requests", &[], "{}"))
+            .unwrap_err()
+            .unanswered
+    );
+}
+
+#[test]
+fn requests_asked_together_are_all_out_before_github_answers_any() {
+    let memo = HttpMemo::new();
+    let dir = scratch_dir("gh-connection-together");
+    let cli = gh(&dir, "gho_t");
+    ask(&memo, &cli, NOW, ("200 OK", &[], SEARCH)).unwrap();
+    let bodies = [
+        json!({ "query": "a" }),
+        json!({ "query": "b" }),
+        json!({ "query": "c" }),
+    ];
+    let low_budget = budget(10, &at(NOW + 120));
+    let (url, server) = serve_rounds(&[bodies.len()], move |_| {
+        ("200 OK".to_string(), low_budget.clone())
+    });
+
+    let answers = github(&memo, &cli, &url, NOW).graphql_each(&bodies);
+
+    assert_eq!(answers.len(), 3);
+    for answer in &answers {
+        assert_eq!(
+            answer.as_ref().unwrap()["data"]["rateLimit"]["remaining"],
+            10
+        );
+    }
+    let requests = server.join().unwrap();
+    let mut asked: Vec<String> = requests
+        .iter()
+        .map(|request| {
+            serde_json::from_str::<Value>(&request.body).unwrap()["query"]
+                .as_str()
+                .unwrap()
+                .to_string()
+        })
+        .collect();
+    asked.sort();
+    assert_eq!(asked, ["a", "b", "c"]);
+    assert!(requests
+        .iter()
+        .all(|request| authorization(request) == "Bearer gho_t"));
+    assert_eq!(
+        gh_runs(&dir),
+        1,
+        "the requests share the token already read"
+    );
+    assert!(
+        github(&memo, &cli, &refused_url(), NOW + 5)
+            .reads_paused()
+            .is_some(),
+        "each answer's budget is noted"
     );
 }

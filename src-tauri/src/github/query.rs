@@ -6,17 +6,8 @@ pub(super) const PAGE_SIZE: u32 = 50;
 pub(super) const RECENT_MERGES: u32 = 10;
 pub(super) const EVENTS_PER_PAGE: usize = 100;
 
-const SEARCHES: &str = "\
-query($mine: String!, $review: String!, $direct: String!, $assigned: String!, $merged: String!, $first: Int!, $recent: Int!) {
-  viewer { login }
-  rateLimit { remaining resetAt }
-  mine: search(type: ISSUE, query: $mine, first: $first) { issueCount nodes { ...pr } }
-  review: search(type: ISSUE, query: $review, first: $first) { issueCount nodes { ...pr } }
-  direct: search(type: ISSUE, query: $direct, first: $first) { issueCount nodes { ... on PullRequest { id } } }
-  assigned: search(type: ISSUE, query: $assigned, first: $first) { issueCount nodes { ...pr } }
-  merged: search(type: ISSUE, query: $merged, first: $recent) { issueCount nodes { ...pr } }
-}
-";
+const VIEWER_AND_BUDGET: &str = "  viewer { login }\n  rateLimit { remaining resetAt }\n";
+const PR_SPREAD: &str = "...pr";
 
 pub(super) const PR_FRAGMENT: &str = "\
 fragment pr on PullRequest {
@@ -37,8 +28,40 @@ pub(super) enum Search {
 }
 
 impl Search {
+    const ALL: [Self; 5] = [
+        Self::Mine,
+        Self::ReviewRequested,
+        Self::DirectReviewRequested,
+        Self::Assigned,
+        Self::Merged,
+    ];
+
     fn is_scoped(self) -> bool {
         matches!(self, Self::Mine | Self::Merged)
+    }
+
+    fn alias(self) -> &'static str {
+        match self {
+            Self::Mine => "mine",
+            Self::ReviewRequested => "review",
+            Self::DirectReviewRequested => "direct",
+            Self::Assigned => "assigned",
+            Self::Merged => "merged",
+        }
+    }
+
+    fn page(self) -> (&'static str, u32) {
+        match self {
+            Self::Merged => ("recent", RECENT_MERGES),
+            _ => ("first", PAGE_SIZE),
+        }
+    }
+
+    fn nodes(self) -> &'static str {
+        match self {
+            Self::DirectReviewRequested => "... on PullRequest { id }",
+            _ => PR_SPREAD,
+        }
     }
 }
 
@@ -72,17 +95,45 @@ pub(super) fn in_scope(repo: &str, scopes: &[String]) -> bool {
 }
 
 pub(super) fn request_body(scopes: &[String]) -> Value {
-    json!({
-        "query": format!("{SEARCHES}{PR_FRAGMENT}"),
-        "variables": {
-            "mine": search_query(Search::Mine, scopes),
-            "review": search_query(Search::ReviewRequested, scopes),
-            "direct": search_query(Search::DirectReviewRequested, scopes),
-            "assigned": search_query(Search::Assigned, scopes),
-            "merged": search_query(Search::Merged, scopes),
-            "first": PAGE_SIZE,
-            "recent": RECENT_MERGES,
+    body(&Search::ALL, scopes)
+}
+
+pub(super) fn split_bodies(scopes: &[String]) -> Vec<Value> {
+    Search::ALL
+        .iter()
+        .map(|search| body(std::slice::from_ref(search), scopes))
+        .collect()
+}
+
+fn body(searches: &[Search], scopes: &[String]) -> Value {
+    let mut declared = Vec::new();
+    let mut pages = Vec::new();
+    let mut selections = String::new();
+    let mut variables = serde_json::Map::new();
+    for search in searches {
+        let alias = search.alias();
+        let (page, size) = search.page();
+        declared.push(format!("${alias}: String!"));
+        let page_declared = format!("${page}: Int!");
+        if !pages.contains(&page_declared) {
+            pages.push(page_declared);
         }
+        selections.push_str(&format!(
+            "  {alias}: search(type: ISSUE, query: ${alias}, first: ${page}) {{ issueCount nodes {{ {} }} }}\n",
+            search.nodes()
+        ));
+        variables.insert(alias.to_string(), json!(search_query(*search, scopes)));
+        variables.insert(page.to_string(), json!(size));
+    }
+    declared.append(&mut pages);
+    let fragment = if selections.contains(PR_SPREAD) {
+        PR_FRAGMENT
+    } else {
+        ""
+    };
+    json!({
+        "query": format!("query({}) {{\n{VIEWER_AND_BUDGET}{selections}}}\n{fragment}", declared.join(", ")),
+        "variables": variables,
     })
 }
 
