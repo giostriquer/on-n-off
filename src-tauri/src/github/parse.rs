@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use serde_json::Value;
+use serde_json::{json, Value};
 
 use crate::dto::{
     CiState, GithubMergeQueueDto, GithubPrDto, GithubPrListDto, GithubPrsData, GithubRateLimitDto,
@@ -13,8 +13,8 @@ pub(super) struct ParsedPrs {
     pub(super) warnings: Vec<String>,
 }
 
-pub(super) fn parse(reply: &Value) -> Result<ParsedPrs, String> {
-    let warnings: Vec<String> = reply["errors"]
+fn messages(reply: &Value) -> Vec<String> {
+    reply["errors"]
         .as_array()
         .map(|errors| {
             errors
@@ -22,13 +22,36 @@ pub(super) fn parse(reply: &Value) -> Result<ParsedPrs, String> {
                 .filter_map(|error| error["message"].as_str().map(str::to_string))
                 .collect()
         })
-        .unwrap_or_default();
+        .unwrap_or_default()
+}
+
+fn no_data(messages: Vec<String>) -> String {
+    messages
+        .into_iter()
+        .next()
+        .unwrap_or_else(|| "reply has no data".to_string())
+}
+
+pub(super) fn join(replies: Vec<Value>) -> Result<Value, String> {
+    let mut data = serde_json::Map::new();
+    let mut errors = Vec::new();
+    for mut reply in replies {
+        let Some(Value::Object(part)) = reply.get_mut("data").map(Value::take) else {
+            return Err(no_data(messages(&reply)));
+        };
+        data.extend(part);
+        if let Some(Value::Array(found)) = reply.get_mut("errors").map(Value::take) {
+            errors.extend(found);
+        }
+    }
+    Ok(json!({ "data": data, "errors": errors }))
+}
+
+pub(super) fn parse(reply: &Value) -> Result<ParsedPrs, String> {
+    let warnings = messages(reply);
     let data = &reply["data"];
     if !data.is_object() {
-        return Err(warnings
-            .into_iter()
-            .next()
-            .unwrap_or_else(|| "reply has no data".to_string()));
+        return Err(no_data(warnings));
     }
     let direct: HashSet<String> = data["direct"]["nodes"]
         .as_array()

@@ -201,7 +201,7 @@ fn test_requests_ignore_a_proxy_the_environment_names() {
 fn post_json_sends_a_bearer_json_body_and_parses_the_reply() {
     let (url, request) = serve_once_capturing("200 OK", &[], r#"{"data":{"ok":true}}"#);
     let body = serde_json::json!({ "query": "{ viewer { login } }", "variables": { "n": 1 } });
-    let value = post_json(&url, "t0k", &body).unwrap();
+    let value = post_json(&url, "t0k", &body, TIMEOUT).unwrap();
     assert_eq!(value["data"]["ok"], Value::Bool(true));
     let captured = request.join().unwrap();
     assert!(
@@ -246,7 +246,7 @@ fn post_json_maps_401_to_unauthorized_but_a_plain_403_keeps_its_code() {
     let (url, request) =
         serve_once_capturing("401 Unauthorized", &[], r#"{"message":"Bad credentials"}"#);
     assert_eq!(
-        post_json(&url, "t", &serde_json::json!({})),
+        post_json(&url, "t", &serde_json::json!({}), TIMEOUT),
         Err(HttpError::Unauthorized)
     );
     request.join().unwrap();
@@ -257,7 +257,7 @@ fn post_json_maps_401_to_unauthorized_but_a_plain_403_keeps_its_code() {
         r#"{"message":"Resource not accessible by integration"}"#,
     );
     assert_eq!(
-        post_json(&url, "t", &serde_json::json!({})),
+        post_json(&url, "t", &serde_json::json!({}), TIMEOUT),
         Err(HttpError::Status(403))
     );
     request.join().unwrap();
@@ -271,7 +271,7 @@ fn post_json_reports_an_exhausted_primary_rate_limit_with_its_reset_instant() {
         r#"{"message":"API rate limit exceeded"}"#,
     );
     assert_eq!(
-        post_json(&url, "t", &serde_json::json!({})),
+        post_json(&url, "t", &serde_json::json!({}), TIMEOUT),
         Err(HttpError::RateLimited(RateLimitReset::At(1_787_022_473)))
     );
     request.join().unwrap();
@@ -285,7 +285,7 @@ fn post_json_passes_a_secondary_limit_retry_after_through_as_seconds() {
         r#"{"message":"You have exceeded a secondary rate limit"}"#,
     );
     assert_eq!(
-        post_json(&url, "t", &serde_json::json!({})),
+        post_json(&url, "t", &serde_json::json!({}), TIMEOUT),
         Err(HttpError::RateLimited(RateLimitReset::RetryAfter(60)))
     );
     request.join().unwrap();
@@ -296,7 +296,7 @@ fn post_json_without_a_reset_hint_is_still_rate_limited() {
     let (url, request) =
         serve_once_capturing("429 Too Many Requests", &[], r#"{"message":"slow down"}"#);
     assert_eq!(
-        post_json(&url, "t", &serde_json::json!({})),
+        post_json(&url, "t", &serde_json::json!({}), TIMEOUT),
         Err(HttpError::RateLimited(RateLimitReset::Unknown))
     );
     request.join().unwrap();
@@ -306,20 +306,20 @@ fn post_json_without_a_reset_hint_is_still_rate_limited() {
 fn post_json_other_statuses_parse_failures_and_refusals_map_like_get() {
     let (url, request) = serve_once_capturing("500 Internal Server Error", &[], "");
     assert_eq!(
-        post_json(&url, "t", &serde_json::json!({})),
+        post_json(&url, "t", &serde_json::json!({}), TIMEOUT),
         Err(HttpError::Status(500))
     );
     request.join().unwrap();
 
     let (url, request) = serve_once_capturing("200 OK", &[], "<html>");
     assert!(matches!(
-        post_json(&url, "t", &serde_json::json!({})),
+        post_json(&url, "t", &serde_json::json!({}), TIMEOUT),
         Err(HttpError::Parse(_))
     ));
     request.join().unwrap();
 
     assert!(matches!(
-        post_json(&refused_url(), "t", &serde_json::json!({})),
+        post_json(&refused_url(), "t", &serde_json::json!({}), TIMEOUT),
         Err(HttpError::Network(_))
     ));
 }
@@ -403,4 +403,20 @@ fn post_grant_reports_an_unreadable_success_as_a_parse_failure() {
         Err(HttpError::Parse(_))
     ));
     request.join().unwrap();
+}
+
+#[test]
+fn a_request_nobody_answers_in_time_is_timed_out_apart_from_a_network_failure() {
+    let (listener, url) = never_asked();
+
+    assert_eq!(
+        get_text(&url, Duration::from_millis(50)),
+        Err(HttpError::TimedOut)
+    );
+    assert_eq!(HttpError::TimedOut.to_string(), "network error: timed out");
+    assert!(matches!(
+        get_text(&refused_url(), Duration::from_millis(50)),
+        Err(HttpError::Network(_))
+    ));
+    drop(listener);
 }

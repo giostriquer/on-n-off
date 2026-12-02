@@ -234,6 +234,10 @@ impl Github for FakeGithub {
         scripted.answer
     }
 
+    fn graphql_each(&self, bodies: &[Value]) -> Vec<Result<Value, Failure>> {
+        bodies.iter().map(|body| self.graphql(body)).collect()
+    }
+
     fn events(&self, viewer: &str, page: u32) -> Result<Value, Failure> {
         self.pages_asked
             .borrow_mut()

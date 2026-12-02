@@ -269,7 +269,7 @@ comment line in the Rust, TypeScript, Swift and `.mjs` script sources; compiler 
   `#[path = "updater_build/tests.rs"]` — do not "simplify" that away.
 - Shared fixtures live next to the domain that owns them: `paths::scratch_dir`,
   `json_line_session::Script` (the scripted JSON-line peer),
-  `http::{serve_once, serve_once_capturing, refused_url, never_asked, was_asked, head_header}`, `drift::with_fetch_text`,
+  `http::{serve_once, serve_once_capturing, serve_rounds, refused_url, never_asked, was_asked, head_header}`, `drift::with_fetch_text`,
   `usage::pricing::{with_test_fetch, lock_rates_state}`, `usage::files::testing` counters,
   `github/fixtures.rs` (with `FakeGithub`), and the notch plan's frames and settings in
   `side_notch/plan/tests/mod.rs`, which the Windows painter's tests plan from. Single-consumer helpers stay in that module's

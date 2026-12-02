@@ -1,5 +1,6 @@
 use crate::timestamp::TimestampExt;
 use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use serde_json::Value;
 
@@ -8,7 +9,7 @@ use super::parse::rate_limit;
 use super::query::{EVENTS_PER_PAGE, EVENTS_URL, GRAPHQL_URL};
 use crate::cli::AgentCli;
 use crate::dto::GithubStatus;
-use crate::http::{get_json_with, post_json, Forbidden, HttpError, RateLimitReset};
+use crate::http::{get_json_with, post_json, Forbidden, HttpError, RateLimitReset, TIMEOUT};
 
 const LOW_BUDGET_POINTS: u64 = 50;
 const RATE_LIMIT_FALLBACK_SECS: i64 = 60;
@@ -17,6 +18,7 @@ const RATE_LIMIT_FALLBACK_SECS: i64 = 60;
 pub(super) struct Failure {
     pub(super) status: GithubStatus,
     pub(super) hint: String,
+    pub(super) unanswered: bool,
 }
 
 impl Failure {
@@ -24,6 +26,7 @@ impl Failure {
         Self {
             status,
             hint: hint.into(),
+            unanswered: false,
         }
     }
 }
@@ -31,6 +34,7 @@ impl Failure {
 pub(super) trait Github {
     fn reads_paused(&self) -> Option<Failure>;
     fn graphql(&self, body: &Value) -> Result<Value, Failure>;
+    fn graphql_each(&self, bodies: &[Value]) -> Vec<Result<Value, Failure>>;
     fn events(&self, viewer: &str, page: u32) -> Result<Value, Failure>;
 }
 
@@ -83,6 +87,7 @@ pub(super) struct HttpGithub<'a> {
     pub(super) graphql_url: &'a str,
     pub(super) events_url: &'a str,
     pub(super) now_secs: i64,
+    pub(super) deadline: Duration,
 }
 
 impl<'a> HttpGithub<'a> {
@@ -93,6 +98,7 @@ impl<'a> HttpGithub<'a> {
             graphql_url: GRAPHQL_URL,
             events_url: EVENTS_URL,
             now_secs,
+            deadline: TIMEOUT,
         }
     }
 }
@@ -104,10 +110,27 @@ impl Github for HttpGithub<'_> {
 
     fn graphql(&self, body: &Value) -> Result<Value, Failure> {
         let reply = self.send(Budget::Graphql, |token| {
-            post_json(self.graphql_url, token, body)
+            post_json(self.graphql_url, token, body, self.deadline)
         })?;
         self.note_budget(&reply);
         Ok(reply)
+    }
+
+    fn graphql_each(&self, bodies: &[Value]) -> Vec<Result<Value, Failure>> {
+        std::thread::scope(|scope| {
+            let asked: Vec<_> = bodies
+                .iter()
+                .map(|body| scope.spawn(move || self.graphql(body)))
+                .collect();
+            asked
+                .into_iter()
+                .map(|answer| {
+                    answer
+                        .join()
+                        .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+                })
+                .collect()
+        })
     }
 
     fn events(&self, viewer: &str, page: u32) -> Result<Value, Failure> {
@@ -176,10 +199,11 @@ impl HttpGithub<'_> {
             HttpError::RateLimited(reset) => {
                 rate_limited(budget, self.limited_until(*reset), self.now_secs)
             }
-            other => Failure::new(
-                GithubStatus::Network,
-                format!("Could not reach GitHub ({other})."),
-            ),
+            other => Failure {
+                status: GithubStatus::Network,
+                hint: format!("Could not reach GitHub ({other})."),
+                unanswered: matches!(other, HttpError::TimedOut | HttpError::Status(500..)),
+            },
         }
     }
 

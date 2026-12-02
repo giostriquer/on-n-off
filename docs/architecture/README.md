@@ -446,6 +446,23 @@ their CI rollups and merge state. Problems come back as a `status` + `hint` on t
 last snapshot under `~/.on-n-off/github/`. Auth is borrowed from `gh auth token`, memoised per
 app run, re-read once on a 401, never persisted.
 
+GitHub runs the searches of one request one after another and ends a request after ten seconds, so
+when its search is slow (3 to 4 seconds a search on 2026-12-02) the whole request goes unanswered
+while each search alone still answers. A search request GitHub did not answer, one that timed out
+here (`HttpError::TimedOut`) or came back 5xx, is therefore asked again within the same read as one
+request per search, all five at once (`Github::graphql_each`, which `HttpGithub` sends from scoped
+threads), and their replies are joined into the one reply `parse` reads (`parse::join`). The
+connection marks such a failure (`Failure.unanswered`); no other failure is asked again: GitHub out
+of reach, a rejected token, a rate limit, an unreadable reply. `query::body` builds the whole
+request and the five single ones from one table (`Search::ALL`); a single request declares only its
+own variables and carries the `pr` fragment only when it spreads it, because GitHub refuses an
+unused variable or fragment. A single search that fails, or answers without `data`, fails the read
+as the whole request would, the first failure in search order speaking for it, so no list is shown
+empty for a search that was not read. The five requests cost five rate-limit points where the whole
+one costs about two. They share the token the whole request used; when GitHub rejects it for all
+five, each re-reads it, so `gh auth token` can run up to five times at once, where one request
+re-reads it once.
+
 What the read is worth now, its read standing, is one rule, `PrReadStanding::of`
 (`github/standing.rs`), worked out from the read as it leaves (`status`, `hint`, `stale`): live when
 the search answered; last observed when it failed and the read shows the last one's lists (from

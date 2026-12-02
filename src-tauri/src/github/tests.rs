@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 const NOW: i64 = 1_787_000_000;
 
 mod merge_refresh;
+mod split_search;
 
 fn settings(scopes: &[&str], poll_seconds: u16) -> AppSettings {
     AppSettings {
@@ -80,6 +81,7 @@ impl Harness {
             graphql_url: url,
             events_url,
             now_secs,
+            deadline: crate::http::TIMEOUT,
         };
         self.read_revisioned(&github, now_secs, force)
     }

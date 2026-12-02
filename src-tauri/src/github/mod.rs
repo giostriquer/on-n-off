@@ -21,6 +21,8 @@ use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use serde_json::Value;
+
 use crate::cli::AgentCli;
 use crate::dto::{GithubPrDto, GithubPrsData, GithubPrsDto, GithubStatus};
 use crate::paths;
@@ -28,7 +30,7 @@ use crate::read_revision::{Reading, Revision, Source};
 use crate::settings::{self, AppSettings};
 use connection::{Failure, Github, HttpGithub};
 use merge::KnownAnswers;
-use query::request_body;
+use query::{request_body, split_bodies};
 
 const CACHE_MARGIN_SECS: i64 = 5;
 
@@ -205,15 +207,8 @@ fn remembered_answers(home: &Path, snapshot_path: &Path) -> KnownAnswers {
 }
 
 fn fetch(sources: &Sources<'_>, known_answers: &mut KnownAnswers) -> Result<GithubPrsDto, Failure> {
-    let reply = sources
-        .github
-        .graphql(&request_body(&sources.settings.github_scopes))?;
-    let parsed = parse::parse(&reply).map_err(|why| {
-        Failure::new(
-            GithubStatus::Network,
-            format!("GitHub sent an unreadable reply ({why})."),
-        )
-    })?;
+    let reply = search(sources)?;
+    let parsed = parse::parse(&reply).map_err(unreadable)?;
     let mut data = GithubPrsData {
         fetched_at: rfc3339(sources.now_secs),
         scope: sources.settings.github_scopes.clone(),
@@ -229,6 +224,28 @@ fn fetch(sources: &Sources<'_>, known_answers: &mut KnownAnswers) -> Result<Gith
         data,
         warnings,
     })
+}
+
+fn search(sources: &Sources<'_>) -> Result<Value, Failure> {
+    let scopes = &sources.settings.github_scopes;
+    match sources.github.graphql(&request_body(scopes)) {
+        Err(failure) if failure.unanswered => {
+            let replies: Result<Vec<Value>, Failure> = sources
+                .github
+                .graphql_each(&split_bodies(scopes))
+                .into_iter()
+                .collect();
+            parse::join(replies?).map_err(unreadable)
+        }
+        answer => answer,
+    }
+}
+
+fn unreadable(why: String) -> Failure {
+    Failure::new(
+        GithubStatus::Network,
+        format!("GitHub sent an unreadable reply ({why})."),
+    )
 }
 
 fn add_contributions(
