@@ -36,11 +36,11 @@ pub(super) fn join(replies: Vec<Value>) -> Result<Value, String> {
     let mut data = serde_json::Map::new();
     let mut errors = Vec::new();
     for mut reply in replies {
-        let Value::Object(part) = reply["data"].take() else {
+        let Some(Value::Object(part)) = reply.get_mut("data").map(Value::take) else {
             return Err(no_data(messages(&reply)));
         };
         data.extend(part);
-        if let Value::Array(found) = reply["errors"].take() {
+        if let Some(Value::Array(found)) = reply.get_mut("errors").map(Value::take) {
             errors.extend(found);
         }
     }

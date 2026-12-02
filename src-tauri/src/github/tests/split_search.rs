@@ -21,13 +21,15 @@ fn alone(search: &str) -> Value {
     } })
 }
 
-fn searches_asked(github: &FakeGithub, request: usize) -> Vec<&'static str> {
-    let body = github.body(request);
-    let document = body["query"].as_str().unwrap();
+fn searches_in(document: &str) -> Vec<&'static str> {
     SEARCHES
         .into_iter()
         .filter(|search| document.contains(&format!("{search}: search(")))
         .collect()
+}
+
+fn searches_asked(github: &FakeGithub, request: usize) -> Vec<&'static str> {
+    searches_in(github.body(request)["query"].as_str().unwrap())
 }
 
 #[test]
@@ -170,11 +172,7 @@ fn over_http_a_search_github_answers_with_a_server_error_is_read_from_five_reque
     let harness = Harness::new("gh-split-http-apart", &[], 60);
     let gh = gh(&harness.home.join("cli"), "gho_t");
     let (url, server) = serve_rounds(&[1, SEARCHES.len()], |request| {
-        let asked: Vec<&str> = SEARCHES
-            .into_iter()
-            .filter(|search| request.body.contains(&format!("{search}: search(")))
-            .collect();
-        match asked.as_slice() {
+        match searches_in(&request.body).as_slice() {
             [search] => ("200 OK".to_string(), alone(search).to_string()),
             _ => ("502 Bad Gateway".to_string(), "<html>".to_string()),
         }
@@ -190,4 +188,50 @@ fn over_http_a_search_github_answers_with_a_server_error_is_read_from_five_reque
     assert!(requests
         .iter()
         .all(|request| authorization(request) == "Bearer gho_t"));
+}
+
+#[test]
+fn over_http_the_first_search_that_failed_in_search_order_speaks_for_the_read() {
+    let harness = Harness::new("gh-split-http-order", &[], 60);
+    let gh = gh(&harness.home.join("cli"), "gho_t");
+    let (url, server) = serve_rounds(&[1, SEARCHES.len()], |request| {
+        let (status_line, body) = match searches_in(&request.body).as_slice() {
+            ["review"] => ("503 Service Unavailable", "<html>".to_string()),
+            ["direct"] => ("429 Too Many Requests", "{}".to_string()),
+            [search] => ("200 OK", alone(search).to_string()),
+            _ => ("502 Bad Gateway", "<html>".to_string()),
+        };
+        (status_line.to_string(), body)
+    });
+
+    let dto = harness.read_http(&gh, &url, NOW, true);
+
+    assert_eq!(dto.status, GithubStatus::Network);
+    assert_eq!(
+        dto.hint.as_deref(),
+        Some("Could not reach GitHub (HTTP 503).")
+    );
+    assert_eq!(server.join().unwrap().len(), 6);
+}
+
+#[test]
+fn a_search_answered_with_json_that_is_not_an_object_fails_the_read_as_unreadable() {
+    for (index, body) in [json!([]), json!("busy"), json!(1)].into_iter().enumerate() {
+        let harness = Harness::new(&format!("gh-split-part-not-object-{index}"), &[], 60);
+        let github = whole_search_unanswered()
+            .reply(alone("mine"))
+            .reply(body)
+            .reply(alone("direct"))
+            .reply(alone("assigned"))
+            .reply(alone("merged"));
+
+        let dto = harness.read(&github, NOW, true);
+
+        assert_eq!(dto.status, GithubStatus::Network, "{index}");
+        assert_eq!(
+            dto.hint.as_deref(),
+            Some("GitHub sent an unreadable reply (reply has no data)."),
+            "{index}"
+        );
+    }
 }

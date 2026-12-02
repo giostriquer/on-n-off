@@ -126,7 +126,7 @@ fn body(searches: &[Search], scopes: &[String]) -> Value {
         variables.insert(page.to_string(), json!(size));
     }
     declared.append(&mut pages);
-    let fragment = if selections.contains(PR_SPREAD) {
+    let fragment = if searches.iter().any(|search| search.nodes() == PR_SPREAD) {
         PR_FRAGMENT
     } else {
         ""

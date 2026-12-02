@@ -78,6 +78,15 @@ fn the_request_body_carries_the_document_and_every_search_string() {
     );
     assert_eq!(body["variables"]["recent"], RECENT_MERGES);
     assert!(document.contains("merged: search("));
+    let variables = body["variables"].as_object().unwrap();
+    assert_eq!(variables.len(), 7);
+    for name in variables.keys() {
+        assert_eq!(
+            document.matches(&format!("${name}:")).count(),
+            1,
+            "the whole request declares ${name} once"
+        );
+    }
 }
 
 #[test]

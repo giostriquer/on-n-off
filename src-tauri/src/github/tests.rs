@@ -81,6 +81,7 @@ impl Harness {
             graphql_url: url,
             events_url,
             now_secs,
+            deadline: crate::http::TIMEOUT,
         };
         self.read_revisioned(&github, now_secs, force)
     }

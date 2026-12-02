@@ -459,7 +459,9 @@ own variables and carries the `pr` fragment only when it spreads it, because Git
 unused variable or fragment. A single search that fails, or answers without `data`, fails the read
 as the whole request would, the first failure in search order speaking for it, so no list is shown
 empty for a search that was not read. The five requests cost five rate-limit points where the whole
-one costs about two.
+one costs about two. They share the token the whole request used; when GitHub rejects it for all
+five, each re-reads it, so `gh auth token` can run up to five times at once, where one request
+re-reads it once.
 
 What the read is worth now, its read standing, is one rule, `PrReadStanding::of`
 (`github/standing.rs`), worked out from the read as it leaves (`status`, `hint`, `stale`): live when

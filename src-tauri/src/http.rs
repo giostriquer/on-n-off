@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-const TIMEOUT: Duration = Duration::from_secs(10);
+pub(crate) const TIMEOUT: Duration = Duration::from_secs(10);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RateLimitReset {
@@ -104,9 +104,19 @@ pub fn get_text(url: &str, timeout: Duration) -> Result<String, HttpError> {
     }
 }
 
-pub fn post_json(url: &str, bearer: &str, body: &Value) -> Result<Value, HttpError> {
+pub fn post_json(
+    url: &str,
+    bearer: &str,
+    body: &Value,
+    timeout: Duration,
+) -> Result<Value, HttpError> {
     let authorization = format!("Bearer {bearer}");
-    post_json_headers(url, &[("Authorization", authorization.as_str())], body)
+    post(
+        &agent_within(timeout),
+        url,
+        &[("Authorization", authorization.as_str())],
+        body,
+    )
 }
 
 pub fn post_json_headers(
@@ -114,9 +124,18 @@ pub fn post_json_headers(
     headers: &[(&str, &str)],
     body: &Value,
 ) -> Result<Value, HttpError> {
+    post(&agent(), url, headers, body)
+}
+
+fn post(
+    agent: &ureq::Agent,
+    url: &str,
+    headers: &[(&str, &str)],
+    body: &Value,
+) -> Result<Value, HttpError> {
     let payload =
         serde_json::to_string(body).map_err(|error| HttpError::Parse(error.to_string()))?;
-    let mut request = agent()
+    let mut request = agent
         .post(url)
         .header("Accept", "application/json")
         .header("Content-Type", "application/json");

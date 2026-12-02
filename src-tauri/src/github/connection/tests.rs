@@ -1,7 +1,7 @@
 use super::*;
 use crate::cli_stub::CliStub;
 use crate::github::fixtures::{authorization, gh, gh_runs};
-use crate::http::{head_header, refused_url, serve_rounds, serve_sequence};
+use crate::http::{head_header, never_asked, refused_url, serve_rounds, serve_sequence};
 use crate::paths::scratch_dir;
 use crate::timestamp::TimestampExt;
 use jiff::Timestamp;
@@ -22,6 +22,7 @@ fn github<'a>(
         graphql_url: url,
         events_url: url,
         now_secs,
+        deadline: TIMEOUT,
     }
 }
 
@@ -541,18 +542,25 @@ fn a_timeout_or_a_server_error_is_a_request_github_did_not_answer() {
         );
     }
 
-    let refused = refused_url();
-    let connection = github(&memo, &cli, &refused, NOW);
+    let (listener, silent) = never_asked();
+    let impatient = HttpGithub {
+        deadline: Duration::from_millis(50),
+        ..github(&memo, &cli, &silent, NOW)
+    };
     assert_eq!(
-        connection.failure(Budget::Graphql, &HttpError::TimedOut),
-        Failure {
+        impatient.graphql(&json!({})),
+        Err(Failure {
             unanswered: true,
             ..Failure::new(
                 GithubStatus::Network,
                 "Could not reach GitHub (network error: timed out)."
             )
-        }
+        })
     );
+    drop(listener);
+
+    let refused = refused_url();
+    let connection = github(&memo, &cli, &refused, NOW);
     assert!(!connection.graphql(&json!({})).unwrap_err().unanswered);
     assert!(
         !ask(&memo, &cli, NOW, ("200 OK", &[], "<html>"))
