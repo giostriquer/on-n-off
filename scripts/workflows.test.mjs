@@ -26,12 +26,14 @@ function firstBuild(job) {
 const pinnedImages = { ubuntu: "ubuntu-24.04", windows: "windows-2025-vs2026", macos: "macos-26" };
 
 const verifyWorkflow = "./.github/workflows/verify.yml";
+const auditWorkflow = "./.github/workflows/audit.yml";
 const verifyCalls = () => Object.entries(load("ci").jobs).filter(([, job]) => job.uses === verifyWorkflow);
 const lint = () => load("verify").jobs.lint;
 const testJob = () => load("verify").jobs.test;
 
 function runnerLegs(job) {
   if (job.uses === verifyWorkflow) return [{ platform: job.with.platform, label: job.with.os }];
+  if (job.uses === auditWorkflow) return Object.values(load("audit").jobs).flatMap(runnerLegs);
   if (job["runs-on"] === "${{ inputs.os }}") return verifyCalls().flatMap(([, call]) => runnerLegs(call));
   return String(job["runs-on"]).startsWith("${{")
     ? job.strategy.matrix.include.map((entry) => ({ platform: entry.platform, label: entry.os }))
@@ -420,6 +422,7 @@ test("the dependency audit checks both lockfiles on every pull request, every pu
     push: { branches: ["main"] },
     schedule: [{ cron: "17 9 * * 1" }],
     workflow_dispatch: null,
+    workflow_call: null,
   });
   assert.deepEqual(audit.permissions, { contents: "read" });
   assert.deepEqual(Object.keys(audit.jobs).sort(), Object.keys(auditChecks).sort());
@@ -429,6 +432,19 @@ test("the dependency audit checks both lockfiles on every pull request, every pu
     const check = step(job, name);
     assert.equal(check.run.trim(), run);
     for (const key of ["if", "continue-on-error"]) assert.equal(check[key], undefined, `${name} ${key}`);
+  }
+});
+
+test("signing waits for tag validation and both dependency checks on this release commit", { skip }, () => {
+  const { audit, build, "publish-draft": publish } = load("release").jobs;
+  assert.deepEqual(audit, { uses: auditWorkflow });
+  assert.match(load("audit").concurrency.group, /^audit-/);
+  assert.deepEqual(build.needs.toSorted(), ["audit", "validate"]);
+  assert.equal(build.environment, "release");
+  assert.equal(publish.needs, "build");
+  for (const job of [build, publish]) {
+    assert.equal(job.if, undefined);
+    assert.equal(job["continue-on-error"], undefined);
   }
 });
 

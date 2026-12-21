@@ -207,7 +207,11 @@ Rust and Swift cache generations; the workflows and scripts own current keys.
 - `audit.yml` checks both lockfiles against published advisories on every pull request, every
   push to main and each Monday: `cargo deny check advisories` and `bun audit`. It is not a
   required check: an advisory lands without a change here, and must not block unrelated pull
-  requests. `src-tauri/deny.toml` limits the graph to the two shipped targets, so Linux-only
+  requests. For a release, `release.yml` calls the same workflow on the tagged commit in parallel
+  with tag validation. Both audits and validation must succeed before either installer can enter
+  the signing environment. A failed audit leaves the tag in place and blocks the draft. The audit
+  concurrency group has its own prefix because a reusable workflow inherits its caller's name.
+  `src-tauri/deny.toml` limits the graph to the two shipped targets, so Linux-only
   crates such as `glib` and `zbus` never fail it, and fails an unmaintained crate only when it is
   a direct dependency. An advisory that does not apply goes in its `ignore` list with a `reason`.
   cargo-deny is a pinned release whose SHA-256 the job verifies. Dependabot does not follow it:

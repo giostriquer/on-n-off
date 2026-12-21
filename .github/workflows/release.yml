@@ -24,6 +24,9 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  audit:
+    uses: ./.github/workflows/audit.yml
+
   # Cheap gate on the tag itself. The tagged commit must already be on main, and every commit on
   # main has been through the CI workflow's verify jobs, so this job does not repeat that work.
   #
@@ -90,7 +93,7 @@ jobs:
   # a pushed tag alone cannot produce a signed build. Approving one pending job approves the run.
   build:
     name: build-${{ matrix.installer }}
-    needs: validate
+    needs: [validate, audit]
     environment: release
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
